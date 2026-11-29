@@ -13,7 +13,7 @@ export interface PickerTarget {
 }
 
 interface UiState {
-  route: { name: 'home' } | { name: 'editor'; projectId: string };
+  route: { name: 'home' } | { name: 'addresses' } | { name: 'editor'; projectId: string };
   mode: AppMode;
   step: 1 | 2 | 3 | 4;
   /** Sub-tab inside the current guided step. */
@@ -62,6 +62,7 @@ export interface Toast {
 let toastId = 0;
 
 function routeFromHash(): UiState['route'] {
+  if (/^#\/addresses\/?$/.test(location.hash)) return { name: 'addresses' };
   const m = /^#\/card\/([\w-]+)/.exec(location.hash);
   return m ? { name: 'editor', projectId: m[1] } : { name: 'home' };
 }
@@ -92,7 +93,7 @@ export const useUi = create<UiState>((set, get) => ({
   failedRefs: [],
 
   go(r) {
-    const hash = r.name === 'editor' ? `#/card/${r.projectId}` : '#/';
+    const hash = r.name === 'editor' ? `#/card/${r.projectId}` : r.name === 'addresses' ? '#/addresses' : '#/';
     if (location.hash !== hash) history.pushState(null, '', hash);
     set({ route: r, cropId: null, editingTextId: null, view: 'editor' });
   },

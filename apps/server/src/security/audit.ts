@@ -40,7 +40,10 @@ export type AuditEvent =
   | 'fonts.uploaded'
   | 'styles.uploaded'
   | 'styles.imported'
-  | 'setup.legacy_adopted';
+  | 'setup.legacy_adopted'
+  | 'addresses.imported'
+  | 'addresses.exported'
+  | 'addresses.deleted';
 
 export interface AuditInput {
   event: AuditEvent;

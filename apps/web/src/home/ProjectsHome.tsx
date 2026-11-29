@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import clsx from 'clsx';
-import { AlertTriangle, Copy, Gift, MoreHorizontal, Plus, Send, Trash2 } from 'lucide-react';
+import { AlertTriangle, BookUser, Copy, Gift, MoreHorizontal, Plus, Send, Trash2 } from 'lucide-react';
 import {
   createProject,
   DEFAULT_SIZE_ID,
@@ -54,6 +54,9 @@ export function ProjectsHome() {
           <p className="mt-1 text-[13px] text-ink-3">Print-ready holiday & occasion cards from your own photos</p>
         </div>
         <div className="flex-1" />
+        <button className="btn btn-lg" onClick={() => ui.go({ name: 'addresses' })} title="The people and households you send cards to">
+          <BookUser size={17} /> Addresses
+        </button>
         <button className="btn btn-primary btn-lg" onClick={() => ui.set({ newCardOpen: true })}>
           <Plus size={17} /> New card
         </button>

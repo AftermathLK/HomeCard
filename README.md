@@ -74,9 +74,14 @@ More detail: [docs/SECURITY.md](docs/SECURITY.md) (security model and how to che
 
 * **One server, everyone's cards.** The admin adds people under **Users**, and each person sets
   their own password at first sign-in. Give a second person the admin role if you like.
-* **Each person's work stays theirs.** Cards, version history, uploads, exports, photo folders
-  and Immich libraries belong to one person. Fonts, style packs, stock backgrounds and
+* **Each person's work stays theirs.** Cards, version history, uploads, exports, photo folders,
+  address books and Immich libraries belong to one person. Fonts, style packs, stock backgrounds and
   `photos/shared/` are there for everyone.
+* **Address book.** Keep the people and households you send cards to: the name for the
+  envelope, a greeting name, their address and your own groups (Family, Work, Christmas list).
+  Import a CSV from Google Contacts, Outlook or a spreadsheet: HomeCard matches the columns,
+  shows a preview and skips people you already have. Export it again any time. Each person's
+  address book is private to them and encrypted on the server.
 * **Hand a card over.** **⋯ → Share copy with another user** gives someone their own copy to
   change, without access to your photos or your Immich library.
 * **What's coming up.** The home page greets you with the next holiday ("Thanksgiving is in 3
@@ -163,8 +168,9 @@ Then open **http://\<your-server\>:8787** and continue with [First steps](#first
 The first build takes a few minutes because it downloads a headless Chromium for rendering.
 After that, HomeCard starts in a few seconds.
 
-> **Keep `APP_ENCRYPTION_KEY` safe and unchanged.** It encrypts everyone's Immich key and the
-> stock-image keys. Store it in your password manager next to your backups.
+> **Keep `APP_ENCRYPTION_KEY` safe and unchanged.** It encrypts everyone's Immich key, the
+> stock-image keys and everyone's address book. Without it a restored backup can't open the
+> address books. Store it in your password manager next to your backups.
 
 To use your existing photo library, set `PHOTOS_PATH` in `.env` to that folder (it's mounted
 read-only), and put photos in `shared/` (everyone) or `users/<username>/` (one person) inside it.
@@ -290,7 +296,7 @@ the data folders and aren't touched.
 
 | Folder | What's in it | Back up? |
 |---|---|---|
-| `config` | `homecard.db`: accounts, encrypted keys, settings, security log; `icc/` for your CMYK profiles | **Yes** |
+| `config` | `homecard.db`: accounts, encrypted keys and address books, settings, security log; `icc/` for your CMYK profiles | **Yes** |
 | `projects` | Cards, version history and thumbnails, per user | **Yes** |
 | `uploads` | Photos uploaded in the browser, per user | **Yes** |
 | `exports` | Finished print files, per user | Yes |
@@ -316,11 +322,11 @@ removed after 30 days.
   lockout after 5 wrong passwords (doubling up to 24 hours), CSRF protection, and strict security
   headers (CSP, `X-Frame-Options: DENY`, `nosniff`).
 * **Encrypted secrets.** Immich and stock-image keys are encrypted with AES-256-GCM and only
-  their last 4 characters are ever shown again.
+  their last 4 characters are ever shown again. Address book entries are encrypted the same way.
 * **Hardened container.** Read-only file system, all capabilities dropped after start-up, never
   runs as root, `no-new-privileges`.
 * **Security log.** Admins see sign-ins, failed attempts, lockouts, key changes, user changes
-  and exports.
+  and exports, and address book imports and exports (as counts, never names or addresses).
 * **Behind an HTTPS reverse proxy**, set `TRUST_PROXY` (and `HTTPS=true` if HomeCard is only
   reached over HTTPS) so cookies are `Secure` and the log shows real client IPs.
 

@@ -24,6 +24,7 @@ One SQLite file, created automatically on first start (WAL mode, foreign keys on
 | `sessions` | **HMAC-SHA256 digest** of the session token (the token itself is never stored), user, CSRF token, created/last-seen/expiry, IP, user agent. Deleted with the user. |
 | `immich_credentials` | per user: the Immich API key encrypted with **AES-256-GCM** (IV, ciphertext, auth tag; the user id is the AAD), last 4 characters, the permissions Immich reported, whether they were verified or confirmed by hand |
 | `projects` | ownership: project id → owner user id (+ name/summary for the list) |
+| `recipients` | each person's address book: one row per entry, the whole entry (names, address, groups, notes) **AES-256-GCM** encrypted as one blob (owner id + entry id are the AAD); only the owner id and timestamps are readable. Deleted with the user. |
 | `exports` | ownership: export id → owner, project, folder |
 | `audit_log` | security log (kept 1 year) |
 | `login_attempts` | failure counters and lockouts per IP and per username |
@@ -136,6 +137,11 @@ renderer — no network at all.
 * Photo refs are checked per user: `upload:` only from your uploads, `library:users/<you>/…`
   only for you, `immich:` only through your own Immich key.
 * The live-update stream (SSE) only delivers your own events.
+* The address book is per person: every query is scoped to your user id, the print renderer
+  can't call it at all, and someone else's entry id gives 404. Each entry is sealed with its
+  owner and id as AES-GCM associated data, so a row copied to another user doesn't decrypt.
+  CSV files are read in the browser; only the matched fields are sent. The security log records
+  imports, exports and bulk deletes with **counts only**, never names or addresses.
 * **Share copy with another user** copies the card JSON and flattens every placed photo into the
   recipient's uploads folder at print resolution. The recipient never gets a reference to your
   Immich library or folders.
@@ -253,6 +259,9 @@ curl -si -X POST -H "Origin: http://evil.example" -b "hc_session=<…>" $HC/api/
    (under "My photos"). Photos in `photos/shared/` show for both.
 5. As the admin, **Share copy with another user** → sam. Sam sees the card with a "From …" badge
    and the photos, but sam's Immich tab still shows only sam's own library.
+6. As the admin, add an entry in **Addresses** and copy its id from `GET /api/addresses`. As sam,
+   `GET /api/addresses` is empty and `GET /api/addresses/<id>` returns 404. Searching
+   `homecard.db` for the entry's name (`grep -c <name> homecard.db*`) finds nothing.
 
 ### 3.6 Immich read-only
 

@@ -1,0 +1,282 @@
+import { guardCell, toCsv, unguardCell } from './csv';
+
+/**
+ * The recipient address book: the people and households a user sends cards to. Each user has
+ * their own private list (encrypted at rest on the server, deleted with the account).
+ */
+
+export type RecipientField =
+  | 'name'
+  | 'salutation'
+  | 'street1'
+  | 'street2'
+  | 'city'
+  | 'region'
+  | 'postcode'
+  | 'country'
+  | 'groups'
+  | 'notes';
+
+export interface RecipientInput {
+  /** The addressee line on the envelope: "The Rivera Family", "Mr. and Mrs. T. Rivera". Required. */
+  name: string;
+  /** How the card greets them: "Maria and Tom". */
+  salutation: string;
+  street1: string;
+  street2: string;
+  city: string;
+  /** State, province or county. */
+  region: string;
+  postcode: string;
+  country: string;
+  /** The user's own lists: "Family", "Work", "Christmas". */
+  groups: string[];
+  notes: string;
+}
+
+export interface Recipient extends RecipientInput {
+  id: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface AddressBookDto {
+  recipients: Recipient[];
+  /** The most entries one address book can hold. */
+  max: number;
+}
+
+export interface RecipientImportResult {
+  added: number;
+  /** Already in the address book, or in the file twice. */
+  duplicates: number;
+  /** No name after clean-up. */
+  invalid: number;
+  /** Left out because the address book reached its limit. */
+  overLimit: number;
+  /** Entries in the address book afterwards. */
+  total: number;
+}
+
+export interface RecipientFieldInfo {
+  key: RecipientField;
+  label: string;
+  max: number;
+  hint?: string;
+}
+
+/** Fields in the order the editor, the import step and the CSV export show them. */
+export const RECIPIENT_FIELDS: RecipientFieldInfo[] = [
+  { key: 'name', label: 'Name on envelope', max: 120, hint: 'The Rivera Family' },
+  { key: 'salutation', label: 'Greeting name', max: 120, hint: 'Maria and Tom' },
+  { key: 'street1', label: 'Address line 1', max: 120 },
+  { key: 'street2', label: 'Address line 2', max: 120, hint: 'Apartment, suite, unit' },
+  { key: 'city', label: 'City', max: 80 },
+  { key: 'region', label: 'State / region', max: 80 },
+  { key: 'postcode', label: 'Postal code', max: 20 },
+  { key: 'country', label: 'Country', max: 80 },
+  { key: 'groups', label: 'Groups', max: 40, hint: 'Family; Work' },
+  { key: 'notes', label: 'Notes', max: 1000 },
+];
+
+export const MAX_RECIPIENTS = 5000;
+export const MAX_RECIPIENT_GROUPS = 20;
+
+const FIELD = new Map(RECIPIENT_FIELDS.map((f) => [f.key, f]));
+const CONTROL = /[\u0000-\u0008\u000b-\u001f\u007f]/g;
+
+function line(v: unknown, max: number): string {
+  if (typeof v !== 'string' && typeof v !== 'number') return '';
+  return String(v).replace(/\s*[\r\n]+\s*/g, ', ').replace(CONTROL, '').replace(/\s+/g, ' ').trim().slice(0, max).trim();
+}
+
+function block(v: unknown, max: number): string {
+  if (typeof v !== 'string') return '';
+  return v.replace(/\r\n?/g, '\n').replace(CONTROL, '').replace(/\n{3,}/g, '\n\n').trim().slice(0, max).trim();
+}
+
+/** Group names from a list or from text such as "Family; Work" (also , | and Google's :::). */
+export function cleanGroups(v: unknown): string[] {
+  const parts = Array.isArray(v) ? v.flatMap((x) => (typeof x === 'string' ? splitGroups(x) : [])) : typeof v === 'string' ? splitGroups(v) : [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const p of parts) {
+    const g = line(p, FIELD.get('groups')!.max);
+    if (!g || seen.has(g.toLowerCase())) continue;
+    seen.add(g.toLowerCase());
+    out.push(g);
+    if (out.length >= MAX_RECIPIENT_GROUPS) break;
+  }
+  return out;
+}
+
+function splitGroups(s: string): string[] {
+  return s.split(/\s*(?::::|[;,|\n])\s*/);
+}
+
+/** A recipient from a client, cleaned up. Null when it has no name. */
+export function sanitizeRecipient(input: unknown): RecipientInput | null {
+  if (!input || typeof input !== 'object') return null;
+  const r = input as Record<string, unknown>;
+  const f = (k: RecipientField) => line(r[k], FIELD.get(k)!.max);
+  const out: RecipientInput = {
+    name: f('name'),
+    salutation: f('salutation'),
+    street1: f('street1'),
+    street2: f('street2'),
+    city: f('city'),
+    region: f('region'),
+    postcode: f('postcode'),
+    country: f('country'),
+    groups: cleanGroups(r.groups),
+    notes: block(r.notes, FIELD.get('notes')!.max),
+  };
+  return out.name ? out : null;
+}
+
+function norm(s: string): string {
+  return s
+    .normalize('NFKD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, '');
+}
+
+/** Two entries with the same name, first address line and postal code count as the same. */
+export function recipientKey(r: Pick<RecipientInput, 'name' | 'street1' | 'postcode'>): string {
+  return `${norm(r.name)}|${norm(r.street1)}|${norm(r.postcode)}`;
+}
+
+/** The address as envelope lines (empty parts left out). */
+export function formatAddressLines(r: RecipientInput): string[] {
+  const place = [r.city, [r.region, r.postcode].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+  return [r.name, r.street1, r.street2, place, r.country].filter((s) => s.trim() !== '');
+}
+
+/** Case- and accent-insensitive search over every field. */
+export function recipientMatches(r: RecipientInput, query: string): boolean {
+  const q = norm(query);
+  if (!q) return true;
+  const hay = norm([r.name, r.salutation, r.street1, r.street2, r.city, r.region, r.postcode, r.country, r.groups.join(' '), r.notes].join(' '));
+  return hay.includes(q);
+}
+
+// ---------------------------------------------------------------- CSV export
+
+export const RECIPIENT_CSV_HEADERS = RECIPIENT_FIELDS.map((f) => f.label);
+
+export function recipientsToCsv(list: RecipientInput[]): string {
+  const rows = list.map((r) =>
+    RECIPIENT_FIELDS.map((f) => guardCell(f.key === 'groups' ? r.groups.join('; ') : (r[f.key] as string))),
+  );
+  // The byte order mark makes Excel open the file as UTF-8.
+  return `﻿${toCsv([RECIPIENT_CSV_HEADERS, ...rows])}\r\n`;
+}
+
+// ---------------------------------------------------------------- CSV import
+
+/** For each field, the CSV columns (by index) that fill it, joined in this order. */
+export type ImportMapping = Partial<Record<RecipientField, number[]>>;
+
+const header = (h: string) =>
+  h
+    .normalize('NFKD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim();
+
+type AddressField = 'street1' | 'street2' | 'city' | 'region' | 'postcode' | 'country';
+
+const ADDRESS_WORDS: Record<AddressField, string[]> = {
+  street1: ['street', 'street 1', 'street1', 'address', 'address 1', 'address1', 'address line 1', 'addressline1', 'line 1', 'street address', 'street address 1', 'mailing address', 'postal address', 'strasse', 'straße', 'adresse'],
+  street2: ['street 2', 'street2', 'address 2', 'address2', 'address line 2', 'addressline2', 'line 2', 'street address 2', 'extended address', 'apt', 'apartment', 'suite', 'unit', 'apt suite', 'apartment suite unit'],
+  city: ['city', 'town', 'city town', 'town city', 'locality', 'suburb', 'ort', 'stadt', 'ville'],
+  region: ['state', 'province', 'region', 'county', 'state province', 'state region', 'state province region', 'prefecture', 'bundesland'],
+  postcode: ['zip', 'zip code', 'zipcode', 'postal code', 'postalcode', 'postcode', 'post code', 'zip postal code', 'postal zip code', 'plz', 'code postal'],
+  country: ['country', 'country region', 'nation', 'land', 'pays'],
+};
+
+/** Prefixes that contacts apps put in front of address columns, best first. */
+const ADDRESS_PREFIXES = ['', 'mailing', 'home', 'address 1', 'personal', 'other', 'address 2', 'business', 'work'];
+
+const FULL_NAME = ['name', 'full name', 'fullname', 'display name', 'addressee', 'addressee name', 'household', 'household name', 'envelope name', 'mailing name', 'recipient', 'recipient name', 'contact name', 'name on envelope'];
+const FIRST_NAME = ['first name', 'firstname', 'first', 'given name', 'givenname', 'forename', 'vorname', 'prenom'];
+const LAST_NAME = ['last name', 'lastname', 'last', 'surname', 'family name', 'familyname', 'nachname', 'nom'];
+const SALUTATION = ['salutation', 'greeting', 'greeting name', 'dear', 'informal name', 'letter greeting'];
+const GROUPS = ['group', 'groups', 'labels', 'label', 'categories', 'category', 'group membership', 'tags', 'tag', 'lists', 'list'];
+const NOTES = ['notes', 'note', 'comments', 'comment', 'memo'];
+
+/** A first guess at which columns fill which fields, from the header row. */
+export function guessImportMapping(headers: string[]): ImportMapping {
+  const hs = headers.map(header);
+  const find = (words: string[]) => hs.findIndex((h) => words.includes(h));
+  const out: ImportMapping = {};
+
+  const full = find(FULL_NAME);
+  if (full >= 0) out.name = [full];
+  else {
+    const parts = [find(FIRST_NAME), find(LAST_NAME)].filter((i) => i >= 0);
+    if (parts.length) out.name = parts;
+  }
+  const sal = find(SALUTATION);
+  if (sal >= 0) out.salutation = [sal];
+  const groups = find(GROUPS);
+  if (groups >= 0) out.groups = [groups];
+  const notes = find(NOTES);
+  if (notes >= 0) out.notes = [notes];
+
+  // Address columns: take every field from one address (Home, Business, Address 1…), the one
+  // with the most columns present, so a card never mixes a home street with a work city.
+  let best: { found: Partial<Record<AddressField, number>>; count: number } = { found: {}, count: 0 };
+  for (const prefix of ADDRESS_PREFIXES) {
+    const found: Partial<Record<AddressField, number>> = {};
+    for (const f of Object.keys(ADDRESS_WORDS) as AddressField[]) {
+      const idx = hs.findIndex((h) => {
+        if (prefix && !h.startsWith(`${prefix} `)) return false;
+        return ADDRESS_WORDS[f].includes(prefix ? h.slice(prefix.length + 1) : h);
+      });
+      if (idx >= 0) found[f] = idx;
+    }
+    const count = Object.keys(found).length;
+    if (count > best.count) best = { found, count };
+  }
+  for (const [f, idx] of Object.entries(best.found)) out[f as AddressField] = [idx];
+  return out;
+}
+
+export interface MappedImport {
+  recipients: RecipientInput[];
+  /** Rows left out because they had no name. */
+  noName: number;
+}
+
+/**
+ * Turn CSV rows (without the header) into recipients using a mapping. Columns that fill the same
+ * field are joined with spaces (first + last name); notes are joined with line breaks.
+ */
+export function mapImportRows(rows: string[][], mapping: ImportMapping): MappedImport {
+  const recipients: RecipientInput[] = [];
+  let noName = 0;
+  for (const row of rows) {
+    const cell = (i: number) => unguardCell((row[i] ?? '').trim());
+    const raw: Record<string, unknown> = {};
+    for (const f of RECIPIENT_FIELDS) {
+      const cols = mapping[f.key] ?? [];
+      const values = cols.map(cell).filter(Boolean);
+      if (f.key === 'groups') raw.groups = values.flatMap(splitGroups).filter((g) => !g.startsWith('* '));
+      else raw[f.key] = values.join(f.key === 'notes' ? '\n' : ' ');
+    }
+    // A street with line breaks in it (Google Contacts writes these): the first line is line 1,
+    // the rest goes to line 2 when that is empty.
+    const street = String(raw.street1 ?? '').split(/\r\n?|\n/).map((s) => s.trim()).filter(Boolean);
+    if (street.length > 1 && !String(raw.street2 ?? '').trim()) {
+      raw.street1 = street[0];
+      raw.street2 = street.slice(1).join(', ');
+    }
+    const r = sanitizeRecipient(raw);
+    if (r) recipients.push(r);
+    else noName++;
+  }
+  return { recipients, noName };
+}

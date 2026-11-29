@@ -54,6 +54,8 @@ HomeCard/
 │  ├─ backdrops.ts               Pattern & Paper Studio: seeded procedural vector backdrops
 │  ├─ api.ts                     DTOs shared by server and web (accounts, Immich connection, stock…)
 │  ├─ stylepack.ts               Style Pack schema + validation
+│  ├─ addresses.ts               address book entries: clean-up, duplicate key, CSV column guessing + export
+│  ├─ csv.ts                     RFC 4180 CSV reader/writer (BOM, quotes, ; and tab, formula guard)
 │  └─ project.ts                 new-project factory, tokens ({{year}}, {{family}})
 ├─ apps/server/src/
 │  ├─ index.ts                   Fastify bootstrap: keys → SQLite → auth guard → headers → routes, housekeeping
@@ -71,6 +73,7 @@ HomeCard/
 │  ├─ fonts/                     /data/fonts scanner (fontkit), @font-face CSS generator, uploads
 │  ├─ styles/                    /data/styles Style Pack loader, SVG sanitizer, zip/json import
 │  ├─ projects/                  JSON project store, versions, duplicate, thumbnails
+│  ├─ addresses/                 per-user address book (AES-256-GCM sealed rows), import/export routes
 │  ├─ render/                    Chromium pool, render jobs + per-job grants, PNG/JPEG/PDF/share exporters,
 │  │                             pdf-lib post-processing + font read-back, Ghostscript CMYK/proofs,
 │  │                             privacy.ts (EXIF/XMP/PDF metadata scrubbing), ephemeral originals
@@ -85,6 +88,7 @@ HomeCard/
 │     ├─ render-main.tsx         print page entry: loads a render job, waits for fonts/images, reports
 │     ├─ render/CardSurface.tsx  ⭐ the one card renderer (shared by editor, thumbnails & print)
 │     ├─ home/                   project gallery + "New card" wizard (occasion → details/format)
+│     ├─ addresses/              address book page, entry editor, CSV import (column matching, preview)
 │     ├─ setup/                  occasion grid, greeting style, size/fold/vendor fields
 │     ├─ editor/
 │     │  ├─ EditorScreen.tsx     top bar (undo, versions, Guided/Studio, Preview), sidebars, pages bar

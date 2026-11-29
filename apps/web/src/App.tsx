@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { AddressBook } from '@/addresses/AddressBook';
 import { Toasts } from '@/components/ui';
 import { EditorScreen } from '@/editor/EditorScreen';
 import { ExportModal } from '@/export/ExportModal';
@@ -30,11 +31,11 @@ export function App() {
 
   // Leaving the editor: flush the autosave and drop the in-memory project + history.
   useEffect(() => {
-    if (route.name === 'home' && useEditor.getState().project) useEditor.getState().close();
+    if (route.name !== 'editor' && useEditor.getState().project) useEditor.getState().close();
   }, [route]);
 
   useEffect(() => {
-    document.title = route.name === 'editor' ? `${useEditor.getState().project?.name ?? 'Card'} · HomeCard` : 'HomeCard';
+    document.title = route.name === 'editor' ? `${useEditor.getState().project?.name ?? 'Card'} · HomeCard` : route.name === 'addresses' ? 'Address book · HomeCard' : 'HomeCard';
     return useEditor.subscribe((s, prev) => {
       if (s.project?.name !== prev.project?.name && useUi.getState().route.name === 'editor') document.title = `${s.project?.name ?? 'Card'} · HomeCard`;
     });
@@ -51,7 +52,7 @@ export function App() {
 
   return (
     <>
-      {route.name === 'home' ? <ProjectsHome /> : <EditorScreen key={route.projectId} projectId={route.projectId} />}
+      {route.name === 'home' ? <ProjectsHome /> : route.name === 'addresses' ? <AddressBook /> : <EditorScreen key={route.projectId} projectId={route.projectId} />}
       <NewCardModal />
       <PhotoPicker />
       <ExportModal />
