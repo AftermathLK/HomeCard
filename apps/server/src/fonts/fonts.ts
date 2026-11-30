@@ -115,6 +115,43 @@ function faceCss(f: FaceEntry) {
   return `@font-face{font-family:"${cssFamily(f.family)}";font-style:${f.style};font-weight:${f.weight};font-display:swap;src:url("${f.url}") format("${f.format}");${cssRange(f.unicodeRange)}}`;
 }
 
+const DATA_MIME: Record<string, string> = { woff2: 'font/woff2', woff: 'font/woff', opentype: 'font/otf', truetype: 'font/ttf' };
+
+/**
+ * @font-face rules with the font files inlined as data: URLs, for a page that fetches nothing
+ * (the envelope and label PDF). For each wanted face it takes the closest weight the family has
+ * in that style, as the browser would, with all of that face's character-range files.
+ */
+export async function inlineFontCss(
+  wanted: Array<{ family: string; weight: number; style: 'normal' | 'italic' }>,
+  maxBytes = 16 * 1024 * 1024,
+): Promise<{ css: string; missing: string[] }> {
+  const rules: string[] = [];
+  const missing: string[] = [];
+  const done = new Set<string>();
+  let total = 0;
+  for (const w of wanted) {
+    const family = faces.filter((f) => f.family.toLowerCase() === w.family.toLowerCase());
+    if (!family.length) {
+      missing.push(w.family);
+      continue;
+    }
+    const styled = family.filter((f) => f.style === w.style);
+    const pool = styled.length ? styled : family;
+    const weight = pool.reduce((best, f) => (Math.abs(f.weight - w.weight) < Math.abs(best - w.weight) ? f.weight : best), pool[0].weight);
+    for (const f of pool.filter((x) => x.weight === weight)) {
+      const key = `${f.source}:${f.file}`;
+      if (done.has(key)) continue;
+      done.add(key);
+      const abs = f.source === 'bundled' ? path.join(config.assetsDir, 'fonts', 'files', f.file) : path.join(config.dirs.fonts, f.file);
+      const buf = await fsp.readFile(abs).catch(() => null);
+      if (!buf || (total += buf.length) > maxBytes) continue;
+      rules.push(faceCss({ ...f, url: `data:${DATA_MIME[f.format] ?? 'font/ttf'};base64,${buf.toString('base64')}` }));
+    }
+  }
+  return { css: rules.join('\n'), missing };
+}
+
 /** The interface fonts (used by the sign-in page before anyone is signed in). */
 const UI_FAMILIES = new Set(['Work Sans', 'Playfair Display']);
 const uiFaces = () => faces.filter((f) => f.source === 'bundled' && UI_FAMILIES.has(f.family));

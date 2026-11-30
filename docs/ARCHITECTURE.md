@@ -54,7 +54,9 @@ HomeCard/
 │  ├─ backdrops.ts               Pattern & Paper Studio: seeded procedural vector backdrops
 │  ├─ api.ts                     DTOs shared by server and web (accounts, Immich connection, stock…)
 │  ├─ stylepack.ts               Style Pack schema + validation
-│  ├─ addresses.ts               address book entries: clean-up, duplicate key, CSV column guessing + export
+│  ├─ addresses.ts               address book entries: clean-up, duplicate key, CSV column guessing + export,
+│  │                             country-aware mailing address lines
+│  ├─ mailing.ts                 envelope sizes, label sheets, layout, page HTML/CSS + text fit (preview & PDF)
 │  ├─ csv.ts                     RFC 4180 CSV reader/writer (BOM, quotes, ; and tab, formula guard)
 │  └─ project.ts                 new-project factory, tokens ({{year}}, {{family}})
 ├─ apps/server/src/
@@ -73,7 +75,8 @@ HomeCard/
 │  ├─ fonts/                     /data/fonts scanner (fontkit), @font-face CSS generator, uploads
 │  ├─ styles/                    /data/styles Style Pack loader, SVG sanitizer, zip/json import
 │  ├─ projects/                  JSON project store, versions, duplicate, thumbnails
-│  ├─ addresses/                 per-user address book (AES-256-GCM sealed rows), import/export routes
+│  ├─ addresses/                 per-user address book (AES-256-GCM sealed rows), import/export routes,
+│  │                             sealed return address + print settings, in-memory envelope/label PDFs
 │  ├─ render/                    Chromium pool, render jobs + per-job grants, PNG/JPEG/PDF/share exporters,
 │  │                             pdf-lib post-processing + font read-back, Ghostscript CMYK/proofs,
 │  │                             privacy.ts (EXIF/XMP/PDF metadata scrubbing), ephemeral originals
@@ -88,7 +91,8 @@ HomeCard/
 │     ├─ render-main.tsx         print page entry: loads a render job, waits for fonts/images, reports
 │     ├─ render/CardSurface.tsx  ⭐ the one card renderer (shared by editor, thumbnails & print)
 │     ├─ home/                   project gallery + "New card" wizard (occasion → details/format)
-│     ├─ addresses/              address book page, entry editor, CSV import (column matching, preview)
+│     ├─ addresses/              address book page, entry editor, CSV import (column matching, preview),
+│     │                          envelopes & labels studio (live preview, sheet picker, printer nudge)
 │     ├─ setup/                  occasion grid, greeting style, size/fold/vendor fields
 │     ├─ editor/
 │     │  ├─ EditorScreen.tsx     top bar (undo, versions, Guided/Studio, Preview), sidebars, pages bar

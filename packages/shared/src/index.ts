@@ -25,3 +25,4 @@ export * from './albums';
 export * from './userPrefs';
 export * from './csv';
 export * from './addresses';
+export * from './mailing';

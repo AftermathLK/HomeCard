@@ -87,7 +87,7 @@ const CONTROL = /[\u0000-\u0008\u000b-\u001f\u007f]/g;
 
 function line(v: unknown, max: number): string {
   if (typeof v !== 'string' && typeof v !== 'number') return '';
-  return String(v).replace(/\s*[\r\n]+\s*/g, ', ').replace(CONTROL, '').replace(/\s+/g, ' ').trim().slice(0, max).trim();
+  return String(v).trim().replace(/\s*[\r\n]+\s*/g, ', ').replace(CONTROL, '').replace(/\s+/g, ' ').trim().slice(0, max).trim();
 }
 
 function block(v: unknown, max: number): string {
@@ -147,10 +147,109 @@ export function recipientKey(r: Pick<RecipientInput, 'name' | 'street1' | 'postc
   return `${norm(r.name)}|${norm(r.street1)}|${norm(r.postcode)}`;
 }
 
-/** The address as envelope lines (empty parts left out). */
-export function formatAddressLines(r: RecipientInput): string[] {
-  const place = [r.city, [r.region, r.postcode].filter(Boolean).join(' ')].filter(Boolean).join(', ');
-  return [r.name, r.street1, r.street2, place, r.country].filter((s) => s.trim() !== '');
+// ---------------------------------------------------------------- Countries and address order
+
+/** The postal address fields (a recipient, or the sender's own return address). */
+export type AddressFields = Pick<RecipientInput, 'name' | 'street1' | 'street2' | 'city' | 'region' | 'postcode' | 'country'>;
+
+/**
+ * How the town line is written:
+ * - us: "Springfield, IL 62701"
+ * - spaced: "Toronto ON M5V 2T6" (Canada, Australia, New Zealand)
+ * - eu: "10115 Berlin" (the region is not part of the address)
+ * - eu-region: "00144 Roma RM" (Italy, Spain, Mexico)
+ * - uk: town, county and postcode each on their own line (UK, Ireland)
+ */
+type PlaceStyle = 'us' | 'spaced' | 'eu' | 'eu-region' | 'uk';
+
+const COUNTRY_TABLE: Array<[code: string, style: PlaceStyle, ...names: string[]]> = [
+  ['US', 'us', 'us', 'usa', 'united states', 'united states of america', 'america'],
+  ['CA', 'spaced', 'ca', 'canada'],
+  ['AU', 'spaced', 'au', 'australia'],
+  ['NZ', 'spaced', 'nz', 'new zealand', 'aotearoa'],
+  ['GB', 'uk', 'uk', 'gb', 'united kingdom', 'great britain', 'britain', 'england', 'scotland', 'wales', 'northern ireland'],
+  ['IE', 'uk', 'ie', 'ireland', 'eire', 'republic of ireland'],
+  ['DE', 'eu', 'de', 'germany', 'deutschland'],
+  ['AT', 'eu', 'at', 'austria', 'osterreich'],
+  ['CH', 'eu', 'ch', 'switzerland', 'schweiz', 'suisse', 'svizzera'],
+  ['FR', 'eu', 'fr', 'france'],
+  ['BE', 'eu', 'be', 'belgium', 'belgie', 'belgique'],
+  ['NL', 'eu', 'nl', 'netherlands', 'the netherlands', 'nederland', 'holland'],
+  ['LU', 'eu', 'lu', 'luxembourg'],
+  ['DK', 'eu', 'dk', 'denmark', 'danmark'],
+  ['NO', 'eu', 'no', 'norway', 'norge'],
+  ['SE', 'eu', 'se', 'sweden', 'sverige'],
+  ['FI', 'eu', 'fi', 'finland', 'suomi'],
+  ['IS', 'eu', 'is', 'iceland', 'island'],
+  ['PL', 'eu', 'pl', 'poland', 'polska'],
+  ['CZ', 'eu', 'cz', 'czech republic', 'czechia', 'cesko', 'ceska republika'],
+  ['SK', 'eu', 'sk', 'slovakia', 'slovensko'],
+  ['PT', 'eu', 'pt', 'portugal'],
+  ['GR', 'eu', 'gr', 'greece', 'hellas', 'ellada'],
+  ['IT', 'eu-region', 'it', 'italy', 'italia'],
+  ['ES', 'eu-region', 'es', 'spain', 'espana'],
+  ['MX', 'eu-region', 'mx', 'mexico'],
+];
+
+const COUNTRIES = new Map<string, { code: string; style: PlaceStyle }>();
+for (const [code, style, ...names] of COUNTRY_TABLE) for (const n of names) COUNTRIES.set(norm(n), { code, style });
+
+function countryOf(name: string) {
+  const key = norm(name);
+  return key ? (COUNTRIES.get(key) ?? null) : null;
+}
+
+/** Whether two country fields mean the same country ("USA" and "United States" do). */
+export function sameCountry(a: string, b: string): boolean {
+  const [x, y] = [countryOf(a), countryOf(b)];
+  if (x && y) return x.code === y.code;
+  return norm(a) === norm(b);
+}
+
+function placeLines(r: AddressFields, style: PlaceStyle): string[] {
+  const join = (parts: string[], sep = ' ') => parts.filter((s) => s.trim() !== '').join(sep);
+  switch (style) {
+    case 'spaced':
+      return [join([r.city, r.region, r.postcode])];
+    case 'eu':
+      return [join([r.postcode, r.city])];
+    case 'eu-region':
+      return [join([r.postcode, r.city, r.region])];
+    case 'uk':
+      return [r.city, r.region, r.postcode];
+    default:
+      return [join([r.city, join([r.region, r.postcode])], ', ')];
+  }
+}
+
+const filled = (lines: string[]) => lines.filter((s) => s.trim() !== '');
+
+/** The address as lines for the address book list: in the order its country writes them. */
+export function formatAddressLines(r: AddressFields): string[] {
+  return filled([r.name, r.street1, r.street2, ...placeLines(r, countryOf(r.country)?.style ?? 'us'), r.country]);
+}
+
+/**
+ * The address as it goes on an envelope or label, sent from `homeCountry`: the town line in the
+ * order the destination writes it, and the country in capitals on the last line only when the
+ * card goes abroad.
+ */
+export function mailingAddressLines(r: AddressFields, homeCountry = ''): string[] {
+  const abroad = r.country.trim() !== '' && !sameCountry(r.country, homeCountry);
+  const style = (r.country.trim() ? countryOf(r.country)?.style : countryOf(homeCountry)?.style) ?? 'us';
+  return filled([r.name, r.street1, r.street2, ...placeLines(r, style), abroad ? r.country.toLocaleUpperCase() : '']);
+}
+
+/** Enough of an address to post a card to: a street line and a town or postal code. */
+export function hasMailingAddress(r: AddressFields): boolean {
+  return r.street1.trim() !== '' && (r.city.trim() !== '' || r.postcode.trim() !== '');
+}
+
+/** The sender's own return address, cleaned up (every field may be empty). */
+export function sanitizeSender(input: unknown): AddressFields {
+  const r = input && typeof input === 'object' ? (input as Record<string, unknown>) : {};
+  const f = (k: RecipientField) => line(r[k], FIELD.get(k)!.max);
+  return { name: f('name'), street1: f('street1'), street2: f('street2'), city: f('city'), region: f('region'), postcode: f('postcode'), country: f('country') };
 }
 
 /** Case- and accent-insensitive search over every field. */

@@ -13,7 +13,8 @@ export interface PickerTarget {
 }
 
 interface UiState {
-  route: { name: 'home' } | { name: 'addresses' } | { name: 'editor'; projectId: string };
+  /** addresses.print: the envelopes & labels screen ('' or the card whose style to match). */
+  route: { name: 'home' } | { name: 'addresses'; print?: string } | { name: 'editor'; projectId: string };
   mode: AppMode;
   step: 1 | 2 | 3 | 4;
   /** Sub-tab inside the current guided step. */
@@ -62,7 +63,8 @@ export interface Toast {
 let toastId = 0;
 
 function routeFromHash(): UiState['route'] {
-  if (/^#\/addresses\/?$/.test(location.hash)) return { name: 'addresses' };
+  const a = /^#\/addresses(\/print(?:\/([\w-]+))?)?\/?$/.exec(location.hash);
+  if (a) return a[1] ? { name: 'addresses', print: a[2] ?? '' } : { name: 'addresses' };
   const m = /^#\/card\/([\w-]+)/.exec(location.hash);
   return m ? { name: 'editor', projectId: m[1] } : { name: 'home' };
 }
@@ -93,7 +95,14 @@ export const useUi = create<UiState>((set, get) => ({
   failedRefs: [],
 
   go(r) {
-    const hash = r.name === 'editor' ? `#/card/${r.projectId}` : r.name === 'addresses' ? '#/addresses' : '#/';
+    const hash =
+      r.name === 'editor'
+        ? `#/card/${r.projectId}`
+        : r.name === 'addresses'
+          ? r.print === undefined
+            ? '#/addresses'
+            : `#/addresses/print${r.print ? `/${r.print}` : ''}`
+          : '#/';
     if (location.hash !== hash) history.pushState(null, '', hash);
     set({ route: r, cropId: null, editingTextId: null, view: 'editor' });
   },

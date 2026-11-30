@@ -8,7 +8,8 @@ import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
  * Holds identities and ownership — never card content or photos:
  *   users, sessions, immich_credentials (AES-256-GCM ciphertext), projects/exports (owner rows
  *   checked on every request), audit_log, login_attempts, settings, stock_items, and each
- *   user's address book (recipients: every entry AES-256-GCM encrypted, deleted with the user).
+ *   user's address book (recipients and address_settings, the return address: every row
+ *   AES-256-GCM encrypted, deleted with the user).
  */
 
 let db: DatabaseSync | null = null;
@@ -138,6 +139,15 @@ const MIGRATIONS: string[] = [
     updated_at       INTEGER NOT NULL
   );
   CREATE INDEX recipients_user ON recipients(user_id);
+  `,
+  /* 5: each user's return address and envelope / label print settings, sealed like the address book */ `
+  CREATE TABLE address_settings (
+    user_id          TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    data_iv          BLOB NOT NULL,
+    data_ciphertext  BLOB NOT NULL,
+    data_tag         BLOB NOT NULL,
+    updated_at       INTEGER NOT NULL
+  );
   `,
 ];
 

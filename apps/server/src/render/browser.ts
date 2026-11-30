@@ -86,7 +86,7 @@ function release() {
 /**
  * Run `fn` with a fresh browser context (isolated cache/cookies) at the given device scale.
  * `renderToken` is the job's render grant: Chromium sends it with every request so the auth wall
- * lets it read exactly that job's data.
+ * lets it read exactly that job's data. Pages that fetch nothing (envelopes, labels) pass ''.
  */
 export async function withContext<T>(deviceScaleFactor: number, viewport: { width: number; height: number }, renderToken: string, fn: (ctx: BrowserContext) => Promise<T>): Promise<T> {
   await acquire();
@@ -98,7 +98,7 @@ export async function withContext<T>(deviceScaleFactor: number, viewport: { widt
       viewport,
       colorScheme: 'light',
       reducedMotion: 'reduce',
-      extraHTTPHeaders: { [RENDER_HEADER]: renderToken },
+      extraHTTPHeaders: renderToken ? { [RENDER_HEADER]: renderToken } : {},
       serviceWorkers: 'block',
     });
     return await fn(ctx);

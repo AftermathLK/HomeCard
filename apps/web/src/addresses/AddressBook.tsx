@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import clsx from 'clsx';
-import { ArrowLeft, BookUser, Download, FolderPlus, Lock, Pencil, Plus, Search, Trash2, Upload, X } from 'lucide-react';
+import { ArrowLeft, BookUser, Download, FolderPlus, Lock, Mail, Pencil, Plus, Search, Trash2, Upload, X } from 'lucide-react';
 import { formatAddressLines, recipientMatches, type AddressBookDto, type Recipient, type RecipientInput } from '@homecard/shared';
 import { UserMenu } from '@/components/UserMenu';
 import { Empty, Spinner } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useUi } from '@/store/ui';
 import { ImportCsv } from './ImportCsv';
+import { MailingStudio } from './MailingStudio';
 import { RecipientEditor } from './RecipientEditor';
 
 const PAGE = 200;
@@ -106,9 +107,14 @@ export function AddressBook() {
     }
   };
 
+  // While the envelopes & labels studio is open on top, the book underneath is out of reach
+  // for the keyboard and screen readers.
+  const print = ui.route.name === 'addresses' ? ui.route.print : undefined;
+  const printing = print !== undefined;
+
   return (
     <div className="h-full overflow-auto">
-      <header className="sticky top-0 z-10 flex items-center gap-3 border-b border-line bg-paper/95 px-8 py-4 backdrop-blur">
+      <header inert={printing} className="sticky top-0 z-10 flex items-center gap-3 border-b border-line bg-paper/95 px-8 py-4 backdrop-blur">
         <button className="icon-btn" onClick={() => ui.go({ name: 'home' })} aria-label="Back to my cards" title="Back to my cards">
           <ArrowLeft size={18} />
         </button>
@@ -123,13 +129,16 @@ export function AddressBook() {
         <a className={clsx('btn btn-lg', !all.length && 'pointer-events-none opacity-45')} href="/api/addresses/export.csv" download aria-disabled={!all.length}>
           <Download size={17} /> Export
         </a>
+        <button className="btn btn-lg" onClick={() => ui.go({ name: 'addresses', print: '' })} disabled={!book}>
+          <Mail size={17} /> Envelopes &amp; labels
+        </button>
         <button className="btn btn-primary btn-lg" onClick={() => setEditing('new')}>
           <Plus size={17} /> Add address
         </button>
         <UserMenu />
       </header>
 
-      <div className="mx-auto max-w-6xl px-8 py-6">
+      <div inert={printing} className="mx-auto max-w-6xl px-8 py-6">
         {book === null ? (
           <div className="flex justify-center py-20">
             <Spinner size={28} />
@@ -213,6 +222,9 @@ export function AddressBook() {
                               <FolderPlus size={14} /> Add to group
                             </button>
                           </form>
+                          <button className="btn btn-sm" onClick={() => ui.go({ name: 'addresses', print: '' })}>
+                            <Mail size={14} /> Envelopes &amp; labels
+                          </button>
                           {activeGroup && (
                             <button className="btn btn-sm" onClick={() => void regroup({ remove: activeGroup })}>
                               Remove from “{activeGroup}”
@@ -314,6 +326,15 @@ export function AddressBook() {
             setEditing(null);
             void removeOne(r);
           }}
+        />
+      )}
+      {book && printing && (
+        <MailingStudio
+          recipients={all}
+          selectedIds={[...selected]}
+          initialGroup={activeGroup}
+          projectId={print || undefined}
+          onClose={() => ui.go({ name: 'addresses' })}
         />
       )}
       {importing && (

@@ -82,6 +82,13 @@ More detail: [docs/SECURITY.md](docs/SECURITY.md) (security model and how to che
   Import a CSV from Google Contacts, Outlook or a spreadsheet: HomeCard matches the columns,
   shows a preview and skips people you already have. Export it again any time. Each person's
   address book is private to them and encrypted on the server.
+* **Envelopes and address labels.** Print envelope fronts with your return address, or sheets of
+  address labels (Avery 5160, L7160 and other common sizes, plus return-address labels) for
+  everyone, a group or the people you pick. Envelope sizes are listed for every card size (A7 for
+  5×7, C6 for A6, DL…) and addresses are laid out the way each country expects. Set the
+  lettering in a built-in style or match one of your cards' fonts and colours. Choose where on a
+  part-used sheet to start, and nudge the print if your printer is a little off. The PDF is made
+  on request and sent straight to you; HomeCard never keeps a copy.
 * **Hand a card over.** **⋯ → Share copy with another user** gives someone their own copy to
   change, without access to your photos or your Immich library.
 * **What's coming up.** The home page greets you with the next holiday ("Thanksgiving is in 3
@@ -322,11 +329,13 @@ removed after 30 days.
   lockout after 5 wrong passwords (doubling up to 24 hours), CSRF protection, and strict security
   headers (CSP, `X-Frame-Options: DENY`, `nosniff`).
 * **Encrypted secrets.** Immich and stock-image keys are encrypted with AES-256-GCM and only
-  their last 4 characters are ever shown again. Address book entries are encrypted the same way.
+  their last 4 characters are ever shown again. Address book entries and your return address
+  are encrypted the same way.
 * **Hardened container.** Read-only file system, all capabilities dropped after start-up, never
   runs as root, `no-new-privileges`.
 * **Security log.** Admins see sign-ins, failed attempts, lockouts, key changes, user changes
-  and exports, and address book imports and exports (as counts, never names or addresses).
+  and exports, and address book imports, exports and envelope or label prints (as counts, never
+  names or addresses).
 * **Behind an HTTPS reverse proxy**, set `TRUST_PROXY` (and `HTTPS=true` if HomeCard is only
   reached over HTTPS) so cookies are `Secure` and the log shows real client IPs.
 

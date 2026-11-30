@@ -25,6 +25,7 @@ One SQLite file, created automatically on first start (WAL mode, foreign keys on
 | `immich_credentials` | per user: the Immich API key encrypted with **AES-256-GCM** (IV, ciphertext, auth tag; the user id is the AAD), last 4 characters, the permissions Immich reported, whether they were verified or confirmed by hand |
 | `projects` | ownership: project id → owner user id (+ name/summary for the list) |
 | `recipients` | each person's address book: one row per entry, the whole entry (names, address, groups, notes) **AES-256-GCM** encrypted as one blob (owner id + entry id are the AAD); only the owner id and timestamps are readable. Deleted with the user. |
+| `address_settings` | per user: your return address and envelope/label print settings, **AES-256-GCM** encrypted as one blob (the user id is the AAD). Deleted with the user. |
 | `exports` | ownership: export id → owner, project, folder |
 | `audit_log` | security log (kept 1 year) |
 | `login_attempts` | failure counters and lockouts per IP and per username |
@@ -142,6 +143,13 @@ renderer — no network at all.
   owner and id as AES-GCM associated data, so a row copied to another user doesn't decrypt.
   CSV files are read in the browser; only the matched fields are sent. The security log records
   imports, exports and bulk deletes with **counts only**, never names or addresses.
+* Envelope and label PDFs are made in memory when you ask and sent straight back
+  (`Cache-Control: no-store`); they are never written to the exports folder or anywhere else.
+  The server builds the page from escaped text with the fonts inlined, and renders it in a
+  Chromium context with no render grant and every network request blocked, so it can't fetch
+  anything. Only your own entries can be printed, one print per person at a time. The PDF keeps
+  only a generic title (no creator, producer or dates), and the security log records the kind
+  and the counts, never names or addresses.
 * **Share copy with another user** copies the card JSON and flattens every placed photo into the
   recipient's uploads folder at print resolution. The recipient never gets a reference to your
   Immich library or folders.

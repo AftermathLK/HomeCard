@@ -1,9 +1,26 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
-import { MAX_RECIPIENTS, recipientsToCsv, type AddressBookDto, type Recipient, type RecipientImportResult } from '@homecard/shared';
+import {
+  layoutMailing,
+  mailingFonts,
+  MAX_RECIPIENTS,
+  recipientsToCsv,
+  sanitizeMailingOptions,
+  sanitizeSender,
+  type AddressBookDto,
+  type Recipient,
+  type RecipientImportResult,
+  type Theme,
+} from '@homecard/shared';
 import { clientIp, userOf } from '../auth/context';
+import { loadProject } from '../projects/store';
 import { audit } from '../security/audit';
+import { renderMailingPdf } from './print';
+import { getAddressSettings, saveAddressSettings, unitsOf, type StoredAddressSettings } from './settings';
 import { createRecipient, deleteRecipients, getRecipient, importRecipients, listRecipients, regroupRecipients, updateRecipient } from './store';
 import { httpError } from '../util/fsx';
+
+/** One envelope / label PDF at a time per person (each one is a headless browser render). */
+const printing = new Set<string>();
 
 /**
  * The signed-in person's own address book. There is no way to read anyone else's: every query
@@ -69,5 +86,56 @@ export function registerAddressRoutes(app: FastifyInstance) {
     reply.header('Content-Type', 'text/csv; charset=utf-8');
     reply.header('Content-Disposition', 'attachment; filename="homecard-addresses.csv"');
     return recipientsToCsv(list);
+  });
+
+  // The return address and the last envelope / label settings.
+  app.get('/api/addresses/settings', async (req, reply): Promise<StoredAddressSettings> => {
+    noStore(reply);
+    return getAddressSettings(userOf(req).userId);
+  });
+
+  app.put<{ Body: unknown }>('/api/addresses/settings', async (req, reply): Promise<StoredAddressSettings> => {
+    noStore(reply);
+    return saveAddressSettings(userOf(req).userId, req.body);
+  });
+
+  /**
+   * Envelopes or labels as a PDF, made in memory and sent straight back (never kept on the
+   * server). `ids` picks entries from the person's own address book; no ids means all of them.
+   */
+  app.post<{ Body: { options?: unknown; sender?: unknown; ids?: unknown } }>('/api/addresses/print', async (req, reply) => {
+    const me = userOf(req);
+    const options = sanitizeMailingOptions(req.body?.options, unitsOf(me.userId));
+    const sender = sanitizeSender(req.body?.sender);
+    let recipients: Recipient[] = [];
+    if (options.kind === 'return-labels') {
+      if (!sender.name || !sender.street1) throw httpError(400, 'Add your return address first');
+    } else {
+      const ids = req.body?.ids;
+      const list = listRecipients(me.userId);
+      if (Array.isArray(ids)) {
+        const want = new Set(ids.filter((x): x is string => typeof x === 'string'));
+        recipients = list.filter((r) => want.has(r.id));
+      } else recipients = list;
+      if (!recipients.length) throw httpError(400, 'Choose at least one address to print');
+    }
+    let theme: Theme | null = null;
+    if (options.style === 'card' && options.projectId) theme = (await loadProject(me.userId, options.projectId).catch(() => null))?.theme ?? null;
+    const layout = layoutMailing(options, recipients, sender);
+    if (!layout.addresses) throw httpError(400, 'None of the chosen entries has a street and town to print');
+    if (printing.has(me.userId)) throw httpError(429, 'Your last envelopes or labels are still being made');
+    printing.add(me.userId);
+    try {
+      const pdf = await renderMailingPdf(layout, mailingFonts(options.style, theme));
+      audit({ event: 'addresses.printed', userId: me.userId, username: me.username, ip: clientIp(req), detail: { kind: options.kind, addresses: layout.addresses, pages: pdf.pages } });
+      noStore(reply);
+      reply.header('Content-Type', 'application/pdf');
+      reply.header('Content-Disposition', `attachment; filename="${layout.fileName}"`);
+      reply.header('X-HomeCard-Pages', String(pdf.pages));
+      reply.header('X-HomeCard-Overflow', String(pdf.overflow));
+      return reply.send(Buffer.from(pdf.bytes));
+    } finally {
+      printing.delete(me.userId);
+    }
   });
 }

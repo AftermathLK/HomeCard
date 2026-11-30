@@ -35,7 +35,7 @@ export function App() {
   }, [route]);
 
   useEffect(() => {
-    document.title = route.name === 'editor' ? `${useEditor.getState().project?.name ?? 'Card'} · HomeCard` : route.name === 'addresses' ? 'Address book · HomeCard' : 'HomeCard';
+    document.title = route.name === 'editor' ? `${useEditor.getState().project?.name ?? 'Card'} · HomeCard` : route.name === 'addresses' ? (route.print === undefined ? 'Address book · HomeCard' : 'Envelopes & labels · HomeCard') : 'HomeCard';
     return useEditor.subscribe((s, prev) => {
       if (s.project?.name !== prev.project?.name && useUi.getState().route.name === 'editor') document.title = `${s.project?.name ?? 'Card'} · HomeCard`;
     });

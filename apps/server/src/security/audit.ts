@@ -43,7 +43,8 @@ export type AuditEvent =
   | 'setup.legacy_adopted'
   | 'addresses.imported'
   | 'addresses.exported'
-  | 'addresses.deleted';
+  | 'addresses.deleted'
+  | 'addresses.printed';
 
 export interface AuditInput {
   event: AuditEvent;

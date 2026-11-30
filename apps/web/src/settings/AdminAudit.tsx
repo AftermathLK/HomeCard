@@ -25,6 +25,7 @@ const LABELS: Record<string, string> = {
   'addresses.deleted': 'Deleted several addresses',
   'addresses.exported': 'Exported the address book',
   'addresses.imported': 'Imported addresses',
+  'addresses.printed': 'Printed envelopes or labels',
   'auth.registered': 'Registered',
   'auth.setup': 'Created the first admin',
   'export.created': 'Export started',
