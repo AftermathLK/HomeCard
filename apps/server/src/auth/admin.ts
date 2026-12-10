@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify';
-import type { AdminUserDto, ServerSettingsDto, StockKeySaveResult, UserDirectoryEntry, UserRole } from '@homecard/shared';
+import type { AdminUserDto, ServerSettingsDto, StockKeySaveResult, UpdateCheckDto, UserDirectoryEntry, UserRole } from '@homecard/shared';
 import { config } from '../config';
 import { one, tx } from '../db';
 import { closeStreams } from '../events';
@@ -29,6 +29,7 @@ import { checkStockKey } from '../stock/providers';
 import { archiveUserData } from '../storage/paths';
 import { httpError } from '../util/fsx';
 import { adminOf, clientIp, userOf } from './context';
+import { checkForUpdate } from './updates';
 
 function dto(r: UserRow): AdminUserDto {
   const linked = !!one('SELECT 1 AS x FROM immich_credentials WHERE user_id = ?', r.id);
@@ -45,6 +46,7 @@ function settingsDto(): ServerSettingsDto {
   const s = immichServerUrl();
   const tp = config.security.trustProxy;
   return {
+    version: config.version,
     immichUrl: s.url,
     immichUrlFromEnv: s.source === 'env',
     allowRegistration: config.security.allowRegistration,
@@ -163,6 +165,11 @@ export function registerAdminRoutes(app: FastifyInstance) {
   app.get('/api/admin/settings', async (req): Promise<ServerSettingsDto> => {
     adminOf(req);
     return settingsDto();
+  });
+
+  app.post('/api/admin/update-check', async (req): Promise<UpdateCheckDto> => {
+    adminOf(req);
+    return checkForUpdate(config.version);
   });
 
   app.put<{ Body: { immichUrl?: string; openverseEnabled?: boolean } }>('/api/admin/settings', async (req): Promise<ServerSettingsDto> => {

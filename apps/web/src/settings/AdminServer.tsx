@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { AlertTriangle, CheckCircle2, ExternalLink, KeyRound, Lock, Save, Trash2 } from 'lucide-react';
-import type { ServerSettingsDto, StockKeySaveResult, StockKeyStatus } from '@homecard/shared';
+import { AlertTriangle, ArrowUpCircle, CheckCircle2, ExternalLink, Heart, KeyRound, Lock, RefreshCw, Save, Trash2 } from 'lucide-react';
+import { HOMECARD_GITHUB_URL, HOMECARD_KOFI_URL, type ServerSettingsDto, type StockKeySaveResult, type StockKeyStatus, type UpdateCheckDto } from '@homecard/shared';
 import { Spinner, Toggle } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useAssets } from '@/lib/assets';
@@ -61,6 +61,8 @@ export function AdminServer() {
         <p className="text-[13px] text-ink-3">Settings for everyone on this HomeCard server.</p>
       </div>
 
+      <AboutCard version={s.version} />
+
       <div className="space-y-3 rounded-xl border border-line bg-white p-4">
         <div>
           <div className="text-[14px] font-medium">Immich server address</div>
@@ -110,6 +112,93 @@ export function AdminServer() {
       </div>
 
       <StockSettings settings={s} onChange={setS} />
+    </div>
+  );
+}
+
+/** Server version, on-demand GitHub release check, and project links. */
+function AboutCard({ version }: { version: string }) {
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<UpdateCheckDto | null>(null);
+  const [error, setError] = useState('');
+
+  const check = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      const r = await api.post<UpdateCheckDto>('/api/admin/update-check', {});
+      setResult(r);
+    } catch (e: any) {
+      setError(e.message || 'Could not check for updates.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="space-y-3 rounded-xl border border-line bg-white p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <div className="flex items-center gap-2">
+            <span className="text-[14px] font-medium">HomeCard</span>
+            <span className="rounded-md bg-paper-2 px-2 py-0.5 font-mono text-[12px] text-ink-2">v{version}</span>
+          </div>
+          <p className="mt-0.5 text-[12px] text-ink-3">Checks GitHub releases only when you click — nothing runs in the background.</p>
+        </div>
+        <button className="btn btn-sm" onClick={check} disabled={busy}>
+          {busy ? <Spinner size={13} /> : <RefreshCw size={13} />} Check for updates
+        </button>
+      </div>
+
+      {result && (
+        <div
+          className={
+            result.updateAvailable
+              ? 'flex flex-wrap items-center justify-between gap-2 rounded-lg bg-warn-soft px-3 py-2 text-[13px]'
+              : 'flex flex-wrap items-center gap-2 rounded-lg bg-paper-2 px-3 py-2 text-[13px]'
+          }
+        >
+          {result.updateAvailable ? (
+            <>
+              <span className="flex items-center gap-2">
+                <ArrowUpCircle size={16} className="shrink-0 text-warn" />
+                <span>
+                  Update available: <span className="font-mono text-[12px] font-medium">v{result.latest}</span>
+                  {result.publishedAt && <span className="text-[12px] text-ink-3"> · {new Date(result.publishedAt).toLocaleDateString()}</span>}
+                </span>
+              </span>
+              <a className="inline-flex items-center gap-1 text-[12px] font-medium text-brand hover:underline" href={result.releaseUrl} target="_blank" rel="noopener noreferrer">
+                View release <ExternalLink size={11} />
+              </a>
+            </>
+          ) : (
+            <>
+              <CheckCircle2 size={16} className="shrink-0 text-ok" />
+              <span>
+                You’re up to date <span className="font-mono text-[12px] text-ink-3">(v{result.current})</span>.
+              </span>
+            </>
+          )}
+        </div>
+      )}
+
+      {error && (
+        <div className="rounded-lg bg-bad-soft px-3 py-2 text-[13px] text-bad">
+          {error}{' '}
+          <a className="inline-flex items-center gap-0.5 underline" href={`${HOMECARD_GITHUB_URL}/releases`} target="_blank" rel="noopener noreferrer">
+            Releases <ExternalLink size={10} />
+          </a>
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line pt-2.5 text-[12px] text-ink-3">
+        <a className="inline-flex items-center gap-1 hover:text-ink hover:underline" href={HOMECARD_GITHUB_URL} target="_blank" rel="noopener noreferrer">
+          GitHub <ExternalLink size={11} />
+        </a>
+        <a className="inline-flex items-center gap-1 hover:text-ink hover:underline" href={HOMECARD_KOFI_URL} target="_blank" rel="noopener noreferrer">
+          <Heart size={11} /> Support on Ko-fi <ExternalLink size={11} />
+        </a>
+      </div>
     </div>
   );
 }

@@ -72,7 +72,11 @@ export interface AuditEntryDto {
   detail: Record<string, unknown> | null;
 }
 
+export const HOMECARD_GITHUB_URL = 'https://github.com/AftermathLK/HomeCard';
+export const HOMECARD_KOFI_URL = 'https://ko-fi.com/aftermathlk';
+
 export interface ServerSettingsDto {
+  version: string;
   immichUrl: string;
   /** IMMICH_URL from the environment wins and can't be edited in the app. */
   immichUrlFromEnv: boolean;
@@ -85,6 +89,17 @@ export interface ServerSettingsDto {
     /** OPENVERSE_ENABLED from the environment wins and locks the switch. */
     openverse: { enabled: boolean; fromEnv: boolean };
   };
+}
+
+/** Result of an explicit admin-triggered check against GitHub's latest release. */
+export interface UpdateCheckDto {
+  current: string;
+  latest: string;
+  updateAvailable: boolean;
+  releaseUrl: string;
+  publishedAt: string | null;
+  checkedAt: string;
+  cached: boolean;
 }
 
 /** A stock provider's API key as the admin screen sees it: never the key itself. */

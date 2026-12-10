@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
-import { AlertTriangle, CalendarDays, CheckCircle2, FileClock, FolderSync, Images, Package, Printer, Server, Settings2, Type, Upload, UserRound, Users } from 'lucide-react';
-import { VENDOR_PRESETS, type LengthUnit } from '@homecard/shared';
+import { AlertTriangle, CalendarDays, CheckCircle2, ExternalLink, FileClock, FolderSync, Images, Package, Printer, Server, Settings2, Type, Upload, UserRound, Users } from 'lucide-react';
+import { HOMECARD_GITHUB_URL, HOMECARD_KOFI_URL, VENDOR_PRESETS, type LengthUnit } from '@homecard/shared';
 import { Modal, Spinner } from '@/components/ui';
 import { api, upload } from '@/lib/api';
 import { useAssets } from '@/lib/assets';
@@ -428,7 +428,16 @@ function SystemInfo() {
           </div>
         )}
       </div>
-      <p className="text-xs text-ink-3">HomeCard {health.version}. No telemetry. Photos stay on this server; only stock-background searches (if enabled) reach the internet, through the server.</p>
+      <p className="text-xs text-ink-3">
+        HomeCard v{health.version}. No telemetry. Photos stay on this server; only stock-background searches (if enabled) or manual update checks reach the internet, through the server.{' '}
+        <a className="inline-flex items-center gap-0.5 underline hover:text-ink" href={HOMECARD_GITHUB_URL} target="_blank" rel="noopener noreferrer">
+          GitHub <ExternalLink size={10} />
+        </a>
+        {' · '}
+        <a className="inline-flex items-center gap-0.5 underline hover:text-ink" href={HOMECARD_KOFI_URL} target="_blank" rel="noopener noreferrer">
+          Ko-fi <ExternalLink size={10} />
+        </a>
+      </p>
     </div>
   );
 }
