@@ -4,7 +4,8 @@
  * identical for PNG/JPEG/PDF output.
  */
 import { CROP_MARK_LENGTH_IN, CROP_MARK_OFFSET_IN, pageBox, SURFACE_INFO, type RectIn } from './formats';
-import type { CardFormat, CardProject, ExportOptions, SurfaceId } from './types';
+import { MM_PER_IN } from './units';
+import type { CardFormat, CardProject, ExportOptions, SheetImpositionOptions, SheetNup, SheetSize, SurfaceId } from './types';
 
 export interface RenderPanel {
   surface: SurfaceId;
@@ -215,3 +216,149 @@ export const DEFAULT_EXPORT_OPTIONS: ExportOptions = {
   shareFormat: 'jpeg',
   dpi: 300,
 };
+
+/* ---------- Home-printer sheet imposition (N-up & duplex) ---------- */
+
+export const SHEET_SIZES_IN: Record<SheetSize, { w: number; h: number; label: string }> = {
+  letter: { w: 8.5, h: 11, label: 'US Letter (8.5 × 11")' },
+  a4: { w: 210 / MM_PER_IN, h: 297 / MM_PER_IN, label: 'A4 (210 × 297 mm)' },
+};
+
+export const DEFAULT_IMPOSITION_OPTIONS: SheetImpositionOptions = {
+  enabled: false,
+  sheetSize: 'letter',
+  nup: 2,
+  cropMarks: true,
+  foldMarks: true,
+  duplexFlip: 'long',
+  gutterIn: 0.125,
+  backNudgeXMm: 0,
+  backNudgeYMm: 0,
+};
+
+export interface ImpositionSlot {
+  /** Top-left origin of the placed card page (including bleed) in sheet inches. */
+  x: number;
+  y: number;
+  /** Placed width & height on the sheet (after any 90° rotation). */
+  w: number;
+  h: number;
+  /** Clockwise rotation applied to the source card page (0, 90, 180, or 270). */
+  rotateDeg: 0 | 90 | 180 | 270;
+  /** Finished trim rectangle in sheet inches (for hairline cut marks). */
+  trim: RectIn;
+}
+
+export interface ImpositionLayout {
+  fits: boolean;
+  sheetW: number;
+  sheetH: number;
+  cols: number;
+  rows: number;
+  rotateSlotDeg: 0 | 90;
+  frontSlots: ImpositionSlot[];
+  backSlots: ImpositionSlot[];
+}
+
+const MIN_SHEET_MARGIN_IN = 0.125;
+
+/**
+ * Computes N-up slot positions on US Letter or A4 for a given card page size, choosing the best
+ * sheet orientation (portrait or landscape) and optional 90° card rotation to maximize printer
+ * margins, and computes exact duplex-aligned back-side slots.
+ */
+export function computeImpositionLayout(
+  card: Pick<RenderPageSpec, 'widthIn' | 'heightIn' | 'trim'>,
+  opts: SheetImpositionOptions,
+): ImpositionLayout {
+  const base = SHEET_SIZES_IN[opts.sheetSize] ?? SHEET_SIZES_IN.letter;
+  const gutter = Math.max(0, Math.min(1, Number(opts.gutterIn) || 0));
+  const nup: SheetNup = opts.nup === 4 ? 4 : opts.nup === 2 ? 2 : 1;
+  const grids: Array<[number, number]> = nup === 1 ? [[1, 1]] : nup === 2 ? [[2, 1], [1, 2]] : [[2, 2], [4, 1], [1, 4]];
+  const sheetOrients: Array<[number, number]> = [[base.w, base.h], [base.h, base.w]];
+  const cardRots: Array<0 | 90> = [0, 90];
+
+  let best: { sheetW: number; sheetH: number; cols: number; rows: number; rot: 0 | 90; slotW: number; slotH: number; minMargin: number } | null = null;
+
+  for (const [sheetW, sheetH] of sheetOrients) {
+    for (const rot of cardRots) {
+      const slotW = rot === 90 ? card.heightIn : card.widthIn;
+      const slotH = rot === 90 ? card.widthIn : card.heightIn;
+      for (const [cols, rows] of grids) {
+        const totalW = cols * slotW + (cols - 1) * gutter;
+        const totalH = rows * slotH + (rows - 1) * gutter;
+        const mx = (sheetW - totalW) / 2;
+        const my = (sheetH - totalH) / 2;
+        const minMargin = Math.min(mx, my);
+        if (minMargin < MIN_SHEET_MARGIN_IN - 1e-4) continue;
+        // Prefer larger minimum margin; tie-break by no card rotation, then portrait sheet.
+        const score = minMargin * 1000 - (rot === 90 ? 1 : 0) - (sheetW > sheetH ? 0.5 : 0);
+        const bestScore = best ? best.minMargin * 1000 - (best.rot === 90 ? 1 : 0) - (best.sheetW > best.sheetH ? 0.5 : 0) : -Infinity;
+        if (score > bestScore) {
+          best = { sheetW, sheetH, cols, rows, rot, slotW, slotH, minMargin };
+        }
+      }
+    }
+  }
+
+  if (!best) {
+    return { fits: false, sheetW: base.w, sheetH: base.h, cols: 0, rows: 0, rotateSlotDeg: 0, frontSlots: [], backSlots: [] };
+  }
+
+  const { sheetW, sheetH, cols, rows, rot, slotW, slotH } = best;
+  const totalW = cols * slotW + (cols - 1) * gutter;
+  const totalH = rows * slotH + (rows - 1) * gutter;
+  const startX = (sheetW - totalW) / 2;
+  const startY = (sheetH - totalH) / 2;
+
+  // Trim inset inside the placed slot (accounting for 90° clockwise rotation if applied).
+  const trimInSlot = (x: number, y: number, deg: 0 | 90 | 180 | 270): RectIn => {
+    const t = card.trim;
+    const cw = card.widthIn;
+    const ch = card.heightIn;
+    if (deg === 0) return { x: x + t.x, y: y + t.y, w: t.w, h: t.h };
+    if (deg === 90) return { x: x + (ch - (t.y + t.h)), y: y + t.x, w: t.h, h: t.w };
+    if (deg === 180) return { x: x + (cw - (t.x + t.w)), y: y + (ch - (t.y + t.h)), w: t.w, h: t.h };
+    return { x: x + t.y, y: y + (cw - (t.x + t.w)), w: t.h, h: t.w };
+  };
+
+  const frontSlots: ImpositionSlot[] = [];
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const x = startX + c * (slotW + gutter);
+      const y = startY + r * (slotH + gutter);
+      frontSlots.push({ x, y, w: slotW, h: slotH, rotateDeg: rot, trim: trimInSlot(x, y, rot) });
+    }
+  }
+
+  // Duplex alignment:
+  // - Flip around vertical axis (portrait + long-edge, or landscape + short-edge): mirror X, keep Y, +0° rotation.
+  // - Flip around horizontal axis (portrait + short-edge, or landscape + long-edge): keep X, mirror Y, +180° rotation.
+  const isPortraitSheet = sheetH >= sheetW;
+  const verticalFlipAxis = isPortraitSheet ? opts.duplexFlip === 'long' : opts.duplexFlip === 'short';
+  const nudgeX = Math.max(-5, Math.min(5, Number(opts.backNudgeXMm) || 0)) / MM_PER_IN;
+  const nudgeY = Math.max(-5, Math.min(5, Number(opts.backNudgeYMm) || 0)) / MM_PER_IN;
+
+  const backSlots: ImpositionSlot[] = frontSlots.map((s) => {
+    const bx = (verticalFlipAxis ? sheetW - (s.x + s.w) : s.x) + nudgeX;
+    const by = (verticalFlipAxis ? s.y : sheetH - (s.y + s.h)) + nudgeY;
+    const deg = (verticalFlipAxis ? s.rotateDeg : ((s.rotateDeg + 180) % 360)) as 0 | 90 | 180 | 270;
+    return { x: bx, y: by, w: s.w, h: s.h, rotateDeg: deg, trim: trimInSlot(bx, by, deg) };
+  });
+
+  return { fits: true, sheetW, sheetH, cols, rows, rotateSlotDeg: rot, frontSlots, backSlots };
+}
+
+/** Returns which N-up counts (1, 2, 4) physically fit on the chosen sheet for a card page. */
+export function availableNups(
+  card: Pick<RenderPageSpec, 'widthIn' | 'heightIn' | 'trim'>,
+  sheetSize: SheetSize,
+  gutterIn = 0.125,
+): SheetNup[] {
+  const out: SheetNup[] = [];
+  for (const nup of [1, 2, 4] as const) {
+    const layout = computeImpositionLayout(card, { ...DEFAULT_IMPOSITION_OPTIONS, enabled: true, sheetSize, nup, gutterIn });
+    if (layout.fits) out.push(nup);
+  }
+  return out;
+}

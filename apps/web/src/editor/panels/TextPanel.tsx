@@ -1,19 +1,23 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import clsx from 'clsx';
-import { Plus, RefreshCw, Type } from 'lucide-react';
+import { Plus, RefreshCw, Type, Users } from 'lucide-react';
 import {
   changeGreeting,
   getOccasion,
   GREETING_STYLES,
+  hasMailMergeTokens,
   PLACEHOLDER_FAMILY,
   resolveTokens,
   SURFACE_INFO,
+  type AddressBookDto,
   type GreetingStyle,
+  type Recipient,
   type TextElement,
   type TextRole,
 } from '@homecard/shared';
 import { Section } from '@/components/ui';
 import { addText } from '@/lib/actions';
+import { api } from '@/lib/api';
 import { useEditor, useProject } from '@/store/editor';
 import { useUi } from '@/store/ui';
 
@@ -35,7 +39,19 @@ export function TextPanel({ showAllSurfaces = false }: { showAllSurfaces?: boole
   const surfaceId = useEditor((s) => s.surfaceId);
   const selection = useEditor((s) => s.selection);
   const overflow = useUi((s) => s.textOverflow);
+  const mailMergePreview = useUi((s) => s.mailMergePreview);
+  const [recipients, setRecipients] = useState<Recipient[]>([]);
+  const [loadedRecipients, setLoadedRecipients] = useState(false);
   const occasion = useMemo(() => (project ? getOccasion(project.occasionId) : null), [project?.occasionId]);
+  const usesMailMerge = useMemo(() => (project ? hasMailMergeTokens(project) : false), [project]);
+  useEffect(() => {
+    if (!usesMailMerge || loadedRecipients) return;
+    setLoadedRecipients(true);
+    api.get<AddressBookDto>('/api/addresses?scope=all').then(
+      (b) => setRecipients(b.recipients),
+      () => {},
+    );
+  }, [usesMailMerge, loadedRecipients]);
   if (!project || !occasion) return null;
   const ed = useEditor.getState();
   const style = project.greetingStyle;
@@ -73,6 +89,58 @@ export function TextPanel({ showAllSurfaces = false }: { showAllSurfaces?: boole
         <p className="mt-2 text-xs text-ink-3">
           Type <code>{'{{family}}'}</code>, <code>{'{{year}}'}</code> or <code>{'{{initial}}'}</code> in any text and it fills in automatically.
         </p>
+        <div className="mt-2.5 border-t border-line pt-2.5">
+          <div className="label flex items-center gap-1">
+            <Users size={12} /> Mail-merge tokens
+          </div>
+          <p className="mb-1.5 text-[11px] text-ink-3">
+            Insert <code>{'{{salutation}}'}</code> (e.g. “Maria &amp; Tom”) or <code>{'{{recipient_name}}'}</code> to personalize each card on PDF export.
+          </p>
+          <div className="flex flex-wrap gap-1">
+            {(['{{salutation}}', '{{recipient_name}}'] as const).map((tok) => (
+              <button
+                key={tok}
+                className="chip font-mono text-[11px]"
+                title={`Insert ${tok} into the selected text box`}
+                onClick={() => {
+                  const s = project.surfaces.find((x) => x.id === surfaceId);
+                  const target =
+                    s?.elements.find((e): e is TextElement => e.type === 'text' && selection.includes(e.id)) ??
+                    s?.elements.find((e): e is TextElement => e.type === 'text' && (e.role === 'message' || e.role === 'body' || e.role === 'headline'));
+                  if (target) {
+                    ed.updateElement(target.id, (d) => {
+                      if (d.type === 'text') d.text = d.text ? `${d.text} ${tok}` : tok;
+                    }, null);
+                  } else {
+                    addText('message', `Dear ${tok},`);
+                  }
+                }}
+              >
+                + {tok}
+              </button>
+            ))}
+          </div>
+          {usesMailMerge && (
+            <div className="mt-2">
+              <label className="label">Live recipient preview</label>
+              <select
+                className="input"
+                value={mailMergePreview?.id ?? ''}
+                onChange={(e) => {
+                  const r = recipients.find((x) => x.id === e.target.value) ?? null;
+                  useUi.setState({ mailMergePreview: r ? { id: r.id, name: r.name, salutation: r.salutation } : null });
+                }}
+              >
+                <option value="">Default sample (“Friends” / “The Rivera Family”)</option>
+                {recipients.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.name}{r.salutation ? ` (${r.salutation})` : ''}{r.scope === 'household' ? ' · Household' : ''}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+        </div>
       </Section>
 
       <Section title={`${occasion.name} greetings`}>

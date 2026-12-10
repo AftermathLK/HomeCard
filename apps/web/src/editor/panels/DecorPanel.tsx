@@ -1,14 +1,16 @@
 import { useMemo, useRef, useState } from 'react';
 import clsx from 'clsx';
-import { Circle, Minus, Search, Square, Upload } from 'lucide-react';
+import { Circle, Minus, QrCode, Search, Square, Upload } from 'lucide-react';
 import {
   BUILTIN_ORNAMENTS,
   getOccasion,
   ornamentsForOccasion,
   resolveColor,
   uid,
+  validateQrUrl,
   type OrnamentDef,
   type OrnamentKind,
+  type QrCodeElement,
   type ScrimElement,
   type ShapeElement,
 } from '@homecard/shared';
@@ -32,7 +34,10 @@ export function DecorPanel() {
   const project = useProject();
   const packs = useAssets((s) => s.packs);
   const [q, setQ] = useState('');
-  const [kind, setKind] = useState<'suggested' | OrnamentKind | 'stickers' | 'shapes'>('suggested');
+  const [kind, setKind] = useState<'suggested' | OrnamentKind | 'stickers' | 'shapes' | 'qr'>('suggested');
+  const [qrUrl, setQrUrl] = useState('');
+  const [qrCaption, setQrCaption] = useState('Scan to RSVP');
+  const [qrError, setQrError] = useState('');
   const aspects = useRef(new Map<string, number>());
 
   const packOrnaments = useMemo(() => packs.flatMap((p) => p.ornaments.map((o) => ({ ...o, pack: p.name, packOccasions: p.occasions }))), [packs]);
@@ -44,13 +49,13 @@ export function DecorPanel() {
   const match = (name: string, tags: string[]) => !needle || name.toLowerCase().includes(needle) || tags.some((t) => t.includes(needle));
 
   const builtins: OrnamentDef[] =
-    kind === 'suggested' ? ornamentsForOccasion(project.occasionId) : kind === 'stickers' || kind === 'shapes' ? [] : BUILTIN_ORNAMENTS.filter((o) => o.kind === kind);
+    kind === 'suggested' ? ornamentsForOccasion(project.occasionId) : kind === 'stickers' || kind === 'shapes' || kind === 'qr' ? [] : BUILTIN_ORNAMENTS.filter((o) => o.kind === kind);
   const shownBuiltins = builtins.filter((o) => match(o.name, o.tags));
   // "Suggested" only shows pack artwork from packs made for this occasion (or for every occasion);
   // a search or a kind chip looks through everything.
   const forOccasion = (o: { packOccasions: string[] }) => !o.packOccasions.length || o.packOccasions.includes(project.occasionId);
   const shownPackOrn =
-    kind === 'stickers' || kind === 'shapes'
+    kind === 'stickers' || kind === 'shapes' || kind === 'qr'
       ? []
       : packOrnaments.filter((o) => (kind === 'suggested' ? needle || forOccasion(o) : o.kind === kind) && match(o.name, o.tags));
   const shownStickers = kind === 'stickers' || (kind === 'suggested' && needle) ? packStickers.filter((s) => match(s.name, s.tags)) : [];
@@ -83,6 +88,37 @@ export function DecorPanel() {
       color: '@scrim', strength: direction === 'solid' ? 0.25 : 0.55, extent: direction === 'solid' ? 1 : 0.15,
     });
   };
+  const addQr = () => {
+    const check = validateQrUrl(qrUrl);
+    if (!check.ok) {
+      setQrError(check.reason);
+      return;
+    }
+    setQrError('');
+    const W = project.format.widthIn, H = project.format.heightIn;
+    const size = Math.min(1.15, Math.max(0.85, Math.min(W, H) * 0.24));
+    const cap = qrCaption.trim();
+    const h = cap ? Math.round((size + 0.18) * 1000) / 1000 : Math.round(size * 1000) / 1000;
+    const w = Math.round(size * 1000) / 1000;
+    const el: QrCodeElement = {
+      id: uid('el'),
+      type: 'qr',
+      x: Math.round((W / 2 - w / 2) * 1000) / 1000,
+      y: Math.round((H / 2 - h / 2) * 1000) / 1000,
+      w,
+      h,
+      rotation: 0,
+      opacity: 1,
+      url: check.url,
+      caption: cap || undefined,
+      fg: '#111111',
+      bg: '#ffffff',
+      ecc: 'M',
+      quietZone: true,
+    };
+    addElement(el);
+    setQrUrl('');
+  };
 
   return (
     <>
@@ -106,10 +142,13 @@ export function DecorPanel() {
           <button className={clsx('chip', kind === 'shapes' && 'chip-on')} onClick={() => setKind('shapes')}>
             Shapes & shades
           </button>
+          <button className={clsx('chip', kind === 'qr' && 'chip-on')} onClick={() => setKind('qr')}>
+            QR code
+          </button>
         </div>
       </div>
 
-      {kind !== 'stickers' && kind !== 'shapes' && (
+      {kind !== 'stickers' && kind !== 'shapes' && kind !== 'qr' && (
         <Section title={kind === 'suggested' ? `Suggested for ${occ.name}` : KIND_LABEL[kind]}>
           {!shownBuiltins.length && !shownPackOrn.length && <p className="text-xs text-ink-3">Nothing matches “{q}”.</p>}
           <div className="grid grid-cols-4 gap-1.5">
@@ -212,6 +251,45 @@ export function DecorPanel() {
             </div>
           </Section>
         </>
+      )}
+
+      {kind === 'qr' && (
+        <Section title="QR code for RSVP or event link">
+          <div className="space-y-2.5">
+            <p className="text-xs text-ink-3">
+              Adds a crisp vector QR code for a public web link (RSVP page, wedding site, gift registry). Prints sharp at 300 DPI.
+            </p>
+            <div>
+              <div className="label">Link (https://…)</div>
+              <input
+                className="input"
+                type="url"
+                placeholder="https://example.com/rsvp"
+                value={qrUrl}
+                onChange={(e) => {
+                  setQrUrl(e.target.value);
+                  if (qrError) setQrError('');
+                }}
+                onKeyDown={(e) => e.key === 'Enter' && addQr()}
+                spellCheck={false}
+              />
+            </div>
+            <div>
+              <div className="label">Caption (optional)</div>
+              <input
+                className="input"
+                placeholder="Scan to RSVP"
+                value={qrCaption}
+                onChange={(e) => setQrCaption(e.target.value)}
+                maxLength={40}
+              />
+            </div>
+            {qrError && <div className="rounded-lg bg-bad-soft px-2.5 py-1.5 text-xs text-bad">{qrError}</div>}
+            <button className="btn btn-primary w-full" onClick={addQr}>
+              <QrCode size={14} /> Add QR code
+            </button>
+          </div>
+        </Section>
       )}
 
       <Section title="Your own artwork">

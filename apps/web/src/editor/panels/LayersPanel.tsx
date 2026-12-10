@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import clsx from 'clsx';
-import { Eye, EyeOff, GripVertical, Image, Lock, Shapes, Sparkles, Sticker, Sun, Type, Unlock } from 'lucide-react';
+import { Eye, EyeOff, GripVertical, Image, Lock, QrCode, Shapes, Sparkles, Sticker, Sun, Type, Unlock } from 'lucide-react';
 import { getBuiltinOrnament, resolveTokens, type CardElement, type CardProject } from '@homecard/shared';
 import { Section } from '@/components/ui';
 import { moveElementTo } from '@/lib/actions';
@@ -13,6 +13,7 @@ const ICON: Record<CardElement['type'], React.ReactNode> = {
   sticker: <Sticker size={14} />,
   shape: <Shapes size={14} />,
   scrim: <Sun size={14} />,
+  qr: <QrCode size={14} />,
 };
 
 export function elementLabel(el: CardElement, project: CardProject): string {
@@ -32,6 +33,8 @@ export function elementLabel(el: CardElement, project: CardProject): string {
       return el.shape === 'line' ? 'Line' : el.shape === 'ellipse' ? 'Circle' : 'Panel';
     case 'scrim':
       return 'Shade';
+    case 'qr':
+      return el.caption?.trim() || 'QR code';
   }
 }
 

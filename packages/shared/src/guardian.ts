@@ -2,11 +2,13 @@
  * Print Guardian — pre-flight rules that catch bad prints before they happen.
  * Pure function: the editor supplies DOM measurements (text ink bounds, overflow, contrast samples).
  */
+import { contrastRatio, resolveColor } from './color';
 import { effectiveDpi, facesOnCard, orientedFill, significantFaces } from './crop';
 import { SURFACE_INFO, safeRect, trimRect, type RectIn } from './formats';
 import { photoContentBox } from './geometry';
 import { PLACEHOLDER_FAMILY, PLACEHOLDER_PATTERNS } from './holidays';
 import { resolveTokens } from './project';
+import { encodeQr, QR_MIN_MODULE_IN, QR_MIN_PRINT_IN, validateQrUrl } from './qr';
 import type { CardFormat, CardProject, PhotoElement, SurfaceBackground, SurfaceId, TextElement } from './types';
 
 export type Severity = 'ok' | 'info' | 'warn' | 'error';
@@ -238,6 +240,70 @@ export function runGuardian(project: CardProject, input: GuardianInput): Guardia
               detail: `Aim for at least ${okT}:1. “Make readable” lightens or darkens the colour just enough (and adds a soft shadow over photos).`,
               fix: 'readability',
             });
+        }
+      } else if (el.type === 'qr') {
+        const urlCheck = validateQrUrl(el.url);
+        if (!urlCheck.ok) {
+          add({
+            check: 'content', severity: 'error', surfaceId: s.id, elementId: el.id,
+            title: `Invalid QR code link on the ${label}`,
+            detail: urlCheck.reason,
+          });
+        } else {
+          const matrix = encodeQr(urlCheck.url, el.ecc);
+          if (!matrix) {
+            add({
+              check: 'content', severity: 'error', surfaceId: s.id, elementId: el.id,
+              title: `QR code link is too long on the ${label}`,
+              detail: 'Shorten the URL or lower the error correction level so it fits in a scannable QR code.',
+            });
+          } else {
+            const margin = el.quietZone ? 4 : 0;
+            const totalModules = matrix.size + margin * 2;
+            const qrSideIn = Math.min(el.w, el.caption?.trim() ? el.h * 0.84 : el.h);
+            const moduleIn = qrSideIn / totalModules;
+            if (qrSideIn < QR_MIN_PRINT_IN) {
+              add({
+                check: 'resolution', severity: 'warn', surfaceId: s.id, elementId: el.id,
+                title: `QR code may be too small to scan on the ${label} (${qrSideIn.toFixed(2)}")`,
+                detail: `Make the QR code at least ${QR_MIN_PRINT_IN}" square so phone cameras can scan it reliably.`,
+              });
+            } else if (moduleIn < QR_MIN_MODULE_IN) {
+              add({
+                check: 'resolution', severity: 'warn', surfaceId: s.id, elementId: el.id,
+                title: `Dense QR code on the ${label}`,
+                detail: 'This link produces very tiny dots at the current size. Enlarge the QR code or use a shorter link.',
+              });
+            }
+          }
+        }
+        // Safe zone
+        const box = { x: el.x, y: el.y, w: el.w, h: el.h };
+        if (!inside(trim, box, 0.01)) {
+          add({
+            check: 'safe-zone', severity: 'error', surfaceId: s.id, elementId: el.id,
+            title: `QR code runs past the trim on the ${label}`,
+            detail: 'Part of the QR code will be cut off and won’t scan. Move it inward.',
+            fix: 'move-inside',
+          });
+        } else if (!inside(safe, box, 0.01)) {
+          add({
+            check: 'safe-zone', severity: 'warn', surfaceId: s.id, elementId: el.id,
+            title: `QR code is inside the ${f.safeIn}" danger zone on the ${label}`,
+            detail: 'Keep QR codes inside the dashed safe line so trimming never clips the quiet zone.',
+            fix: 'move-inside',
+          });
+        }
+        // Contrast
+        const fgHex = resolveColor(el.fg, project.theme, '#111111');
+        const bgHex = resolveColor(el.bg, project.theme, '#ffffff');
+        const qrCr = contrastRatio(fgHex, bgHex);
+        if (qrCr < 4.5) {
+          add({
+            check: 'contrast', severity: qrCr < 3 ? 'error' : 'warn', surfaceId: s.id, elementId: el.id,
+            title: `Low QR code contrast on the ${label} (${qrCr.toFixed(1)}:1)`,
+            detail: 'QR codes scan best with dark squares on a light background (at least 4.5:1 contrast).',
+          });
         }
       }
     }

@@ -31,10 +31,13 @@ import {
   photoDpi,
   resolveColor,
   THEME_TOKEN_LABELS,
+  validateQrUrl,
   type CardElement,
   type ColorRef,
   type MaskShape,
   type PhotoElement,
+  type QrCodeElement,
+  type QrEcc,
   type ScrimElement,
   type ShapeElement,
   type TextElement,
@@ -64,7 +67,7 @@ export function Inspector() {
     <div>
       <div className="flex items-center gap-2 border-b border-line px-4 py-3">
         <div className="min-w-0 flex-1">
-          <div className="panel-title">{el.type === 'scrim' ? 'Shade' : el.type[0].toUpperCase() + el.type.slice(1)}</div>
+          <div className="panel-title">{el.type === 'scrim' ? 'Shade' : el.type === 'qr' ? 'QR code' : el.type[0].toUpperCase() + el.type.slice(1)}</div>
           <div className="truncate text-[13px] font-medium">{elementLabel(el, project)}</div>
         </div>
         {selection.length > 1 && <span className="chip">{selection.length} selected</span>}
@@ -96,6 +99,7 @@ export function Inspector() {
       )}
       {el.type === 'shape' && <ShapeProps el={el} upd={upd} />}
       {el.type === 'scrim' && <ScrimProps el={el} upd={upd} />}
+      {el.type === 'qr' && <QrProps el={el} upd={upd} />}
       <Section title="Position & size">
         <div className="grid grid-cols-2 gap-2">
           <NumField label="X" unit="in" value={el.x} step={0.0625} onChange={(v) => upd({ x: v }, `geo:${el.id}`)} />
@@ -476,6 +480,58 @@ export function ColorRefPicker({ value, onChange, label }: { value: ColorRef; on
         <ColorField value={resolveColor(value, theme, '#000000').slice(0, 7)} onChange={(hex) => isHexColor(hex) && onChange(hex, 'color-custom')} />
       </div>
     </div>
+  );
+}
+
+function QrProps({ el, upd }: { el: QrCodeElement; upd: (fn: Partial<QrCodeElement>, key?: string | null) => void }) {
+  const check = validateQrUrl(el.url);
+  return (
+    <>
+      <Section title="Link">
+        <input
+          className="input"
+          type="url"
+          placeholder="https://example.com/rsvp"
+          value={el.url}
+          onChange={(e) => upd({ url: e.target.value }, `qr-url:${el.id}`)}
+          spellCheck={false}
+        />
+        {!check.ok && <div className="mt-1.5 rounded-lg bg-bad-soft px-2.5 py-1.5 text-xs text-bad">{check.reason}</div>}
+        <div className="mt-2.5">
+          <div className="label">Caption (optional)</div>
+          <input
+            className="input"
+            placeholder="Scan to RSVP"
+            value={el.caption ?? ''}
+            onChange={(e) => upd({ caption: e.target.value || undefined }, `qr-cap:${el.id}`)}
+            maxLength={40}
+          />
+        </div>
+      </Section>
+      <Section title="QR options">
+        <div className="label">Error correction</div>
+        <Segmented
+          size="sm"
+          value={el.ecc}
+          onChange={(v) => upd({ ecc: v as QrEcc }, null)}
+          options={[
+            { value: 'L', label: 'L (7%)' },
+            { value: 'M', label: 'M (15%)' },
+            { value: 'Q', label: 'Q (25%)' },
+            { value: 'H', label: 'H (30%)' },
+          ]}
+        />
+        <div className="mt-3">
+          <Toggle checked={el.quietZone} onChange={(v) => upd({ quietZone: v }, null)} label="Quiet zone border" hint="Recommended so cameras detect the edges reliably." />
+        </div>
+      </Section>
+      <Section title="Colours">
+        <ColorRefPicker label="Foreground" value={el.fg} onChange={(c, k) => upd({ fg: c }, k)} />
+        <div className="mt-2">
+          <ColorRefPicker label="Background" value={el.bg} onChange={(c, k) => upd({ bg: c }, k)} />
+        </div>
+      </Section>
+    </>
   );
 }
 

@@ -16,6 +16,7 @@ const MIME: Record<string, string> = {
   '.jpeg': 'image/jpeg',
   '.pdf': 'application/pdf',
   '.zip': 'application/zip',
+  '.html': 'text/html; charset=utf-8',
 };
 
 /** Per-user guard: one person can't queue dozens of 600 DPI renders at once. */
@@ -69,8 +70,15 @@ export function registerExportRoutes(app: FastifyInstance) {
     reply.header('Content-Length', String(st.size));
     reply.header('Cache-Control', 'private, max-age=31536000, immutable');
     const safeName = file.name.replace(/[^\w.\-]+/g, '_');
-    if (req.query.download) reply.header('Content-Disposition', `attachment; filename="${safeName}"`);
-    return reply.type(MIME[path.extname(file.name).toLowerCase()] ?? 'application/octet-stream').send(createReadStream(abs));
+    const ext = path.extname(file.name).toLowerCase();
+    if (ext === '.html') {
+      // Never execute exported HTML in HomeCard's authenticated origin.
+      reply.header('Content-Security-Policy', 'sandbox');
+      reply.header('Content-Disposition', `attachment; filename="${safeName}"`);
+    } else if (req.query.download) {
+      reply.header('Content-Disposition', `attachment; filename="${safeName}"`);
+    }
+    return reply.type(MIME[ext] ?? 'application/octet-stream').send(createReadStream(abs));
   });
 
   app.get<{ Params: { id: string; name: string } }>('/api/exports/:id/proof/:name', async (req, reply) => {

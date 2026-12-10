@@ -4,10 +4,12 @@ import AdmZip from 'adm-zip';
 import type { Page } from 'playwright';
 import sharp, { type Sharp } from 'sharp';
 import {
+  applyMailMergeToProject,
   buildRenderPages,
   CSS_PX_PER_IN,
   DEFAULT_EXPORT_OPTIONS,
   formatInches,
+  hasMailMergeTokens,
   pagePixels,
   shareDpi,
   surfacesFor,
@@ -22,6 +24,7 @@ import {
   type RenderReport,
   type SurfaceId,
 } from '@homecard/shared';
+import { listAccessibleRecipients } from '../addresses/store';
 import { config, renderOrigin } from '../config';
 import { all, one, run } from '../db';
 import { emitTo } from '../events';
@@ -32,7 +35,8 @@ import { ensureDir, slugify, writeFileAtomic } from '../util/fsx';
 import { withContext } from './browser';
 import { convertPdfToCmyk, ghostscript, rasterizePdf, resolveCmykProfile } from './ghostscript';
 import { dropJob, putJob, type JobOwner } from './jobs';
-import { finalizePdf, inspectPdf, mergePdfs, srgbProfile } from './pdf';
+import { finalizePdf, imposePdfSheets, inspectPdf, mergePdfs, srgbProfile } from './pdf';
+import { buildInteractiveEcardHtml } from './htmlExport';
 import { findImageMetadata, scrubImage } from './privacy';
 
 const MANIFEST = '.homecard-export.json';
@@ -404,17 +408,96 @@ async function runExport(entry: OwnedExport, project: CardProject, owner: JobOwn
   await update(0.02, 'Preparing pages');
 
   const isShare = o.format === 'share';
-  const dpi = isShare ? shareDpi(project.format, 1080) : o.dpi;
+  const isHtml = o.format === 'html';
+  const impose = o.format === 'pdf' && o.imposition?.enabled ? o.imposition : null;
+  const dpi = isShare
+    ? shareDpi(project.format, 1080)
+    : isHtml
+      ? shareDpi(project.format, o.htmlQuality === 'high' ? 1600 : 1080)
+      : o.dpi;
   const pages = buildRenderPages(project.format, {
     surfaces: o.surfaces,
-    includeBleed: isShare ? false : o.includeBleed,
-    cropMarks: isShare ? false : o.cropMarks,
-    layout: isShare ? 'panels' : o.layout,
+    includeBleed: isShare || isHtml ? false : o.includeBleed,
+    cropMarks: isShare || isHtml || impose ? false : o.cropMarks,
+    layout: isShare || isHtml ? 'panels' : o.layout,
   });
   await update(0.05, 'Loading full-resolution photos and fonts');
 
-  const bleedTag = !isShare && o.includeBleed && project.format.bleedIn > 0 ? '_bleed' : '';
-  const marksTag = !isShare && o.cropMarks ? '_marks' : '';
+  const bleedTag = !isShare && !isHtml && o.includeBleed && project.format.bleedIn > 0 ? '_bleed' : '';
+  const marksTag = !isShare && !isHtml && o.cropMarks ? '_marks' : '';
+
+  // Batch mail-merge PDF: substitute {{salutation}} / {{recipient_name}} in memory per recipient.
+  const mailMergeIds = o.format === 'pdf' && Array.isArray(o.mailMergeRecipientIds) ? [...new Set(o.mailMergeRecipientIds.filter((x): x is string => typeof x === 'string'))].slice(0, 100) : [];
+  if (mailMergeIds.length > 0 && hasMailMergeTokens(project)) {
+    const accessible = listAccessibleRecipients(owner.userId);
+    const wanted = new Set(mailMergeIds);
+    const recipients = accessible.filter((r) => wanted.has(r.id));
+    if (!recipients.length) throw new Error('No matching recipients found for mail-merge export.');
+
+    const allParts: Uint8Array[] = [];
+    const allSpecs: RenderPageSpec[] = [];
+    for (let rIdx = 0; rIdx < recipients.length; rIdx++) {
+      const r = recipients[rIdx];
+      await update(0.05 + (0.6 * rIdx) / recipients.length, `Personalizing card ${rIdx + 1} of ${recipients.length}`);
+      const mergedProject = applyMailMergeToProject(project, r);
+      await withRender({ project: mergedProject, pages, dpi, images: 'print' }, owner, 'export', async (s) => {
+        if (rIdx === 0) {
+          rec.report = s.report;
+          rec.warnings.push(...s.report.warnings);
+          for (const f of s.report.failedImages) rec.warnings.push(`Image failed to load: ${f}`);
+          if (s.report.fonts.missing.length) rec.warnings.push(`Fonts not found (fallback used): ${s.report.fonts.missing.join(', ')}`);
+        }
+        for (let i = 0; i < pages.length; i++) {
+          allParts.push(await s.pdf(i));
+          allSpecs.push(pages[i]);
+        }
+      });
+    }
+
+    await update(0.7, 'Assembling personalized PDF');
+    let mergedDoc;
+    let finalPages = allSpecs;
+    if (impose) {
+      const imposed = await imposePdfSheets(allParts, allSpecs, impose);
+      mergedDoc = imposed.doc;
+      finalPages = imposed.sheetPages;
+    } else {
+      mergedDoc = await mergePdfs(allParts);
+    }
+    const cmyk = o.colorProfile === 'cmyk';
+    const imposeTag = impose ? `_${impose.sheetSize}_${impose.nup}up` : '';
+    const name = `${slug}_mailmerge_${recipients.length}_${size}${bleedTag}${impose ? '' : marksTag}${imposeTag}_${cmyk ? 'CMYK' : 'sRGB'}.pdf`;
+    const abs = path.join(dir, name);
+    const finalBytes = await finalizePdf(mergedDoc, {
+      title: project.name,
+      pages: finalPages,
+      outputIntent: { icc: await srgbProfile(), components: 3, identifier: 'sRGB IEC61966-2.1', info: 'sRGB IEC61966-2.1' },
+    });
+    await fsp.writeFile(abs, finalBytes);
+    const insp = await inspectPdf(abs);
+    const px = pagePixels(finalPages[0], dpi);
+    rec.files.push(
+      await fileInfo(abs, {
+        kind: 'pdf',
+        surface: 'all',
+        widthIn: finalPages[0].widthIn,
+        heightIn: finalPages[0].heightIn,
+        widthPx: px.w,
+        heightPx: px.h,
+        dpi,
+        mime: 'application/pdf',
+        pages: insp.pages,
+        colorSpace: 'sRGB',
+        verified: { pageSizesIn: insp.pageSizesIn, trimBox: insp.trimBox, bleedBox: insp.bleedBox, fonts: insp.fonts, metadata: insp.metadata },
+      }),
+    );
+    await update(0.95, 'Export ready');
+    rec.status = 'done';
+    rec.progress = 1;
+    rec.message = `Done (${recipients.length} personalized cards, ${((Date.now() - t0) / 1000).toFixed(1)}s)`;
+    await persist(entry);
+    return;
+  }
 
   await withRender({ project, pages, dpi, images: 'print' }, owner, 'export', async (s) => {
     rec.report = s.report;
@@ -477,16 +560,60 @@ async function runExport(entry: OwnedExport, project: CardProject, owner: JobOwn
           await fileInfo(abs, { kind: 'share', surface: 'all', widthPx: W, heightPx: H + gap * 2, mime: 'image/jpeg', colorSpace: 'sRGB', verified: { widthPx: v.widthPx, heightPx: v.heightPx, metadata: v.metadata } }),
         );
       }
+    } else if (isHtml) {
+      const surfaceUris: Partial<Record<SurfaceId, string>> = {};
+      const quality = o.htmlQuality === 'high' ? 92 : 86;
+      for (let i = 0; i < n; i++) {
+        const spec = pages[i];
+        await update(0.1 + (0.72 * i) / n, `Rendering ${spec.label} for interactive E-Card`);
+        const png = await s.screenshot(i);
+        const jpeg = scrubImage(
+          await sharp(png).withIccProfile('srgb').jpeg({ quality, chromaSubsampling: '4:4:4', optimiseCoding: true }).toBuffer(),
+          72,
+        );
+        const sid = spec.surfaces[0];
+        if (sid) surfaceUris[sid] = `data:image/jpeg;base64,${jpeg.toString('base64')}`;
+      }
+      await update(0.88, 'Packaging self-contained HTML E-Card');
+      const html = buildInteractiveEcardHtml({
+        title: project.name || 'Greeting Card',
+        widthIn: project.format.widthIn,
+        heightIn: project.format.heightIn,
+        fold: project.format.fold,
+        themeBg: project.theme.colors.background,
+        themeAccent: project.theme.colors.accent,
+        surfaces: surfaceUris,
+      });
+      const abs = path.join(dir, `${slug}_ecard.html`);
+      await fsp.writeFile(abs, html, 'utf8');
+      rec.files.push(
+        await fileInfo(abs, {
+          kind: 'html',
+          surface: 'all',
+          mime: 'text/html; charset=utf-8',
+          colorSpace: 'sRGB',
+          verified: { metadata: { clean: true, found: [] } },
+        }),
+      );
     } else if (o.format === 'pdf') {
       const parts: Uint8Array[] = [];
       for (let i = 0; i < n; i++) {
         await update(0.1 + (0.5 * i) / n, `Building vector PDF page: ${pages[i].label}`);
         parts.push(await s.pdf(i));
       }
-      await update(0.62, 'Setting trim/bleed boxes and colour profile');
-      const merged = await mergePdfs(parts);
+      await update(0.62, impose ? `Imposing ${impose.nup}-up onto ${impose.sheetSize.toUpperCase()} sheets` : 'Setting trim/bleed boxes and colour profile');
+      let merged;
+      let finalPages = pages;
+      if (impose) {
+        const imposed = await imposePdfSheets(parts, pages, impose);
+        merged = imposed.doc;
+        finalPages = imposed.sheetPages;
+      } else {
+        merged = await mergePdfs(parts);
+      }
       const cmyk = o.colorProfile === 'cmyk';
-      const name = `${slug}_${size}${bleedTag}${marksTag}_${cmyk ? 'CMYK' : 'sRGB'}.pdf`;
+      const imposeTag = impose ? `_${impose.sheetSize}_${impose.nup}up` : '';
+      const name = `${slug}_${size}${bleedTag}${impose ? '' : marksTag}${imposeTag}_${cmyk ? 'CMYK' : 'sRGB'}.pdf`;
       const abs = path.join(dir, name);
       let finalBytes: Uint8Array;
       let profileName = 'sRGB IEC61966-2.1';
@@ -505,14 +632,14 @@ async function runExport(entry: OwnedExport, project: CardProject, owner: JobOwn
         const icc = profile ? await fsp.readFile(profile.path) : null;
         finalBytes = await finalizePdf(converted, {
           title: project.name,
-          pages,
+          pages: finalPages,
           outputIntent: icc ? { icc, components: 4, identifier: profile!.name, info: profile!.name } : null,
         });
         profileName = profile?.name ?? 'DeviceCMYK';
       } else {
         finalBytes = await finalizePdf(merged, {
           title: project.name,
-          pages,
+          pages: finalPages,
           outputIntent: { icc: await srgbProfile(), components: 3, identifier: 'sRGB IEC61966-2.1', info: 'sRGB IEC61966-2.1' },
         });
       }
@@ -542,13 +669,13 @@ async function runExport(entry: OwnedExport, project: CardProject, owner: JobOwn
           proofs.push(path.basename(out));
         }
       }
-      const px = pagePixels(pages[0], dpi);
+      const px = pagePixels(finalPages[0], dpi);
       rec.files.push(
         await fileInfo(abs, {
           kind: 'pdf',
           surface: 'all',
-          widthIn: pages[0].widthIn,
-          heightIn: pages[0].heightIn,
+          widthIn: finalPages[0].widthIn,
+          heightIn: finalPages[0].heightIn,
           widthPx: px.w,
           heightPx: px.h,
           dpi,

@@ -34,6 +34,8 @@ interface UiState {
   newCardOpen: boolean;
   /** Occasion to start the New card wizard on (e.g. from the home page's upcoming holiday). */
   newCardOccasionId: string | null;
+  /** Live mail-merge recipient preview in the editor (ephemeral UI state, never saved to the card). */
+  mailMergePreview: { id: string; name: string; salutation: string } | null;
   toasts: Toast[];
   /** Text measurements from the live canvas (Print Guardian). */
   textInk: Record<string, RectIn | undefined>;
@@ -88,6 +90,7 @@ export const useUi = create<UiState>((set, get) => ({
   exportOpen: false,
   newCardOpen: false,
   newCardOccasionId: null,
+  mailMergePreview: null,
   toasts: [],
   textInk: {},
   textOverflow: {},

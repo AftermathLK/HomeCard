@@ -26,3 +26,4 @@ export * from './userPrefs';
 export * from './csv';
 export * from './addresses';
 export * from './mailing';
+export * from './qr';

@@ -43,6 +43,7 @@ export type AuditEvent =
   | 'setup.legacy_adopted'
   | 'addresses.imported'
   | 'addresses.exported'
+  | 'addresses.household_changed'
   | 'addresses.deleted'
   | 'addresses.printed';
 

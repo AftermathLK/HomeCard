@@ -14,6 +14,7 @@ import {
   backdropSvg,
   BUILTIN_FOILS,
   effectiveAdjustments,
+  encodeQr,
   fitTextSize,
   fontStack,
   getBuiltinOrnament,
@@ -24,15 +25,19 @@ import {
   photoContentBox,
   pixelAdjustments,
   placeImage,
+  qrSvgPath,
   resolveColor,
   resolveTokens,
   straightenAngle,
   textFont,
+  validateQrUrl,
   withAlpha,
   type CardElement,
   type CardFormat,
   type CardProject,
+  type MailMergeRecipient,
   type OrnamentElement,
+  type QrCodeElement,
   type PhotoElement,
   type ResolvedStylePack,
   type ScrimElement,
@@ -65,6 +70,8 @@ export interface RenderEnv {
   hiddenIds?: ReadonlySet<string>;
   /** Draw "drop photo here" placeholders for empty slots. */
   showEmptySlots?: boolean;
+  /** Optional recipient for live mail-merge preview in the editor. */
+  recipient?: MailMergeRecipient | null;
   /** Receives text layout measurements (Print Guardian). */
   onTextMeasure?: (id: string, m: TextMeasure) => void;
 }
@@ -200,6 +207,8 @@ const ElementView = memo(function ElementView({ el, project, packs }: { el: Card
       return <ShapeView el={el} theme={project.theme} />;
     case 'scrim':
       return <ScrimView el={el} theme={project.theme} />;
+    case 'qr':
+      return <QrView el={el} theme={project.theme} />;
     default:
       return null;
   }
@@ -389,7 +398,7 @@ function TextView({ el, project, packs }: { el: TextElement; project: CardProjec
   const fontTick = useAssets((s) => s.fontLoadTick);
   const theme = project.theme;
   const font = textFont(el, theme);
-  const text = resolveTokens(el.text, project);
+  const text = resolveTokens(el.text, project, env.recipient);
   const outerRef = useRef<HTMLDivElement>(null);
   const innerRef = useRef<HTMLDivElement>(null);
   const [fitted, setFitted] = useState(font.size);
@@ -579,6 +588,78 @@ function ScrimView({ el, theme }: { el: ScrimElement; theme: Theme }) {
   return <div data-el={el.id} data-type="scrim" style={{ ...baseStyle(el), background, pointerEvents: 'none' }} />;
 }
 
+function QrView({ el, theme }: { el: QrCodeElement; theme: Theme }) {
+  const fg = resolveColor(el.fg, theme, '#111111');
+  const bg = resolveColor(el.bg, theme, '#ffffff');
+  const caption = el.caption?.trim() ?? '';
+  const bodyFont = theme.fonts.accent ?? theme.fonts.body;
+  const svgData = useMemo(() => {
+    const check = validateQrUrl(el.url);
+    if (!check.ok) return null;
+    const matrix = encodeQr(check.url, el.ecc);
+    if (!matrix) return null;
+    return qrSvgPath(matrix, el.quietZone ? 4 : 0);
+  }, [el.url, el.ecc, el.quietZone]);
+
+  const captionH = caption ? Math.min(el.h * 0.2, 0.22) : 0;
+  const fontSizePt = Math.max(5.5, Math.min(10, captionH * 72 * 0.62));
+
+  return (
+    <div
+      data-el={el.id}
+      data-type="qr"
+      style={{
+        ...baseStyle(el),
+        background: bg,
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+        overflow: 'hidden',
+        boxSizing: 'border-box',
+      }}
+    >
+      <div style={{ flex: '1 1 auto', minHeight: 0, width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        {svgData ? (
+          <svg
+            viewBox={`0 0 ${svgData.viewBox} ${svgData.viewBox}`}
+            shapeRendering="crispEdges"
+            style={{ width: '100%', height: '100%', maxWidth: '100%', maxHeight: '100%', display: 'block' }}
+          >
+            <rect width={svgData.viewBox} height={svgData.viewBox} fill={bg} />
+            <path d={svgData.d} fill={fg} />
+          </svg>
+        ) : (
+          <div style={{ fontSize: '8pt', color: fg, opacity: 0.55, textAlign: 'center', padding: '0.06in' }}>Invalid QR link</div>
+        )}
+      </div>
+      {caption && (
+        <div
+          style={{
+            width: '100%',
+            flex: '0 0 auto',
+            paddingBottom: '0.03in',
+            paddingLeft: '0.04in',
+            paddingRight: '0.04in',
+            textAlign: 'center',
+            fontFamily: fontStack(bodyFont.family),
+            fontWeight: bodyFont.weight,
+            fontStyle: bodyFont.style,
+            fontSize: `${fontSizePt}pt`,
+            lineHeight: 1.15,
+            color: fg,
+            whiteSpace: 'nowrap',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+          }}
+        >
+          {caption}
+        </div>
+      )}
+    </div>
+  );
+}
+
 /* ---------------------------- Helpers ---------------------------- */
 
 /** Fonts (family/weight/style) a project needs — used to preload before measuring/printing. */
@@ -586,9 +667,14 @@ export function fontsUsed(project: CardProject): Array<{ family: string; weight:
   const out = new Map<string, { family: string; weight: number; style: string }>();
   for (const s of project.surfaces)
     for (const e of s.elements) {
-      if (e.type !== 'text' || e.hidden) continue;
-      const f = textFont(e, project.theme);
-      out.set(`${f.family}|${f.weight}|${f.style}`, { family: f.family, weight: f.weight, style: f.style });
+      if (e.hidden) continue;
+      if (e.type === 'text') {
+        const f = textFont(e, project.theme);
+        out.set(`${f.family}|${f.weight}|${f.style}`, { family: f.family, weight: f.weight, style: f.style });
+      } else if (e.type === 'qr' && e.caption?.trim()) {
+        const f = project.theme.fonts.accent ?? project.theme.fonts.body;
+        out.set(`${f.family}|${f.weight}|${f.style}`, { family: f.family, weight: f.weight, style: f.style });
+      }
     }
   return [...out.values()];
 }

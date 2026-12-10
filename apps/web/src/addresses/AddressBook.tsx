@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import clsx from 'clsx';
-import { ArrowLeft, BookUser, Download, FolderPlus, Lock, Mail, Pencil, Plus, Search, Trash2, Upload, X } from 'lucide-react';
-import { formatAddressLines, recipientMatches, type AddressBookDto, type Recipient, type RecipientInput } from '@homecard/shared';
+import { ArrowLeft, ArrowRightLeft, BookUser, Download, FolderPlus, Lock, Mail, Pencil, Plus, Search, Trash2, Upload, Users, X } from 'lucide-react';
+import { formatAddressLines, recipientMatches, type AddressBookDto, type AddressScope, type Recipient, type RecipientInput } from '@homecard/shared';
 import { UserMenu } from '@/components/UserMenu';
-import { Empty, Spinner } from '@/components/ui';
+import { Empty, Segmented, Spinner } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useUi } from '@/store/ui';
 import { ImportCsv } from './ImportCsv';
@@ -12,11 +12,12 @@ import { RecipientEditor } from './RecipientEditor';
 
 const PAGE = 200;
 
-const fieldsOf = ({ id: _i, createdAt: _c, updatedAt: _u, ...fields }: Recipient): RecipientInput => fields;
+const fieldsOf = ({ id: _i, scope: _s, createdAt: _c, updatedAt: _u, ...fields }: Recipient): RecipientInput => fields;
 
-/** The signed-in person's address book: the people and households they send cards to. */
+/** The signed-in person's personal address book + optional shared household address book. */
 export function AddressBook() {
   const ui = useUi();
+  const [scope, setScope] = useState<AddressScope>('personal');
   const [book, setBook] = useState<AddressBookDto | null>(null);
   const [query, setQuery] = useState('');
   const [group, setGroup] = useState<string | null>(null);
@@ -26,8 +27,9 @@ export function AddressBook() {
   const [shown, setShown] = useState(PAGE);
   const [groupName, setGroupName] = useState('');
 
-  const load = () =>
-    api.get<AddressBookDto>('/api/addresses').then(
+  const qs = scope === 'household' ? '?scope=household' : '';
+  const load = (targetScope: AddressScope = scope) =>
+    api.get<AddressBookDto>(`/api/addresses${targetScope === 'household' ? '?scope=household' : ''}`).then(
       (b) => {
         setBook(b);
         setSelected((s) => new Set([...s].filter((id) => b.recipients.some((r) => r.id === id))));
@@ -35,9 +37,12 @@ export function AddressBook() {
       (e) => ui.toast(e.message, 'error'),
     );
   useEffect(() => {
-    void load();
+    setBook(null);
+    setSelected(new Set());
+    setGroup(null);
+    void load(scope);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [scope]);
 
   const all = book?.recipients ?? [];
   const groups = useMemo(() => {
@@ -69,12 +74,23 @@ export function AddressBook() {
 
   const removeOne = async (r: Recipient) => {
     try {
-      await api.del(`/api/addresses/${r.id}`);
+      await api.del(`/api/addresses/${r.id}${qs}`);
       await load();
       ui.toast(`Deleted ${r.name}`, 'info', {
         label: 'Undo',
-        run: () => void api.post('/api/addresses', fieldsOf(r)).then(load, (e) => ui.toast(e.message, 'error')),
+        run: () => void api.post(`/api/addresses${qs}`, fieldsOf(r)).then(() => load(), (e) => ui.toast(e.message, 'error')),
       });
+    } catch (e: any) {
+      ui.toast(e.message, 'error');
+    }
+  };
+
+  const moveOne = async (r: Recipient) => {
+    const to: AddressScope = scope === 'personal' ? 'household' : 'personal';
+    try {
+      await api.post(`/api/addresses/${r.id}/scope`, { from: scope, to });
+      await load();
+      ui.toast(`Moved ${r.name} to ${to === 'household' ? 'Household' : 'Personal'}`, 'ok');
     } catch (e: any) {
       ui.toast(e.message, 'error');
     }
@@ -84,12 +100,12 @@ export function AddressBook() {
     const gone = all.filter((r) => selected.has(r.id));
     if (!gone.length || !confirm(`Delete ${gone.length === 1 ? gone[0].name : `${gone.length} addresses`}?`)) return;
     try {
-      const { deleted } = await api.post<{ deleted: number }>('/api/addresses/delete', { ids: gone.map((r) => r.id) });
+      const { deleted } = await api.post<{ deleted: number }>('/api/addresses/delete', { ids: gone.map((r) => r.id), scope });
       setSelected(new Set());
       await load();
       ui.toast(`Deleted ${deleted} ${deleted === 1 ? 'address' : 'addresses'}`, 'info', {
         label: 'Undo',
-        run: () => void api.post('/api/addresses/import', { recipients: gone.map(fieldsOf) }).then(load, (e) => ui.toast(e.message, 'error')),
+        run: () => void api.post('/api/addresses/import', { recipients: gone.map(fieldsOf), scope }).then(() => load(), (e) => ui.toast(e.message, 'error')),
       });
     } catch (e: any) {
       ui.toast(e.message, 'error');
@@ -98,7 +114,7 @@ export function AddressBook() {
 
   const regroup = async (body: { add?: string; remove?: string }) => {
     try {
-      const { updated } = await api.post<{ updated: number }>('/api/addresses/groups', { ids: [...selected], ...body });
+      const { updated } = await api.post<{ updated: number }>('/api/addresses/groups', { ids: [...selected], scope, ...body });
       await load();
       setGroupName('');
       ui.toast(body.add ? `Added ${updated} to “${body.add}”` : `Took ${updated} out of “${body.remove}”`, 'ok');
@@ -118,15 +134,26 @@ export function AddressBook() {
         <button className="icon-btn" onClick={() => ui.go({ name: 'home' })} aria-label="Back to my cards" title="Back to my cards">
           <ArrowLeft size={18} />
         </button>
-        <div>
-          <h1 className="font-display text-[26px] leading-none text-brand">Address book</h1>
-          <p className="mt-1 text-[13px] text-ink-3">The people and households you send cards to</p>
+        <div className="flex items-center gap-3">
+          <div>
+            <h1 className="font-display text-[26px] leading-none text-brand">Address book</h1>
+            <p className="mt-1 text-[13px] text-ink-3">The people and households you send cards to</p>
+          </div>
+          <Segmented
+            size="sm"
+            value={scope}
+            onChange={(v) => setScope(v as AddressScope)}
+            options={[
+              { value: 'personal', label: 'Personal' },
+              { value: 'household', label: 'Household' },
+            ]}
+          />
         </div>
         <div className="flex-1" />
         <button className="btn btn-lg" onClick={() => setImporting(true)}>
           <Upload size={17} /> Import CSV
         </button>
-        <a className={clsx('btn btn-lg', !all.length && 'pointer-events-none opacity-45')} href="/api/addresses/export.csv" download aria-disabled={!all.length}>
+        <a className={clsx('btn btn-lg', !all.length && 'pointer-events-none opacity-45')} href={`/api/addresses/export.csv${qs}`} download aria-disabled={!all.length}>
           <Download size={17} /> Export
         </a>
         <button className="btn btn-lg" onClick={() => ui.go({ name: 'addresses', print: '' })} disabled={!book}>
@@ -279,6 +306,14 @@ export function AddressBook() {
                           <button className="icon-btn h-7 w-7" onClick={() => setEditing(r)} aria-label={`Edit ${r.name}`} title="Edit">
                             <Pencil size={14} />
                           </button>
+                          <button
+                            className="icon-btn h-7 w-7"
+                            onClick={() => void moveOne(r)}
+                            aria-label={scope === 'personal' ? `Move ${r.name} to Household` : `Move ${r.name} to Personal`}
+                            title={scope === 'personal' ? 'Move to Household (shared)' : 'Move to Personal (private)'}
+                          >
+                            <ArrowRightLeft size={14} />
+                          </button>
                           <button className="icon-btn h-7 w-7 hover:text-bad" onClick={() => void removeOne(r)} aria-label={`Delete ${r.name}`} title="Delete">
                             <Trash2 size={14} />
                           </button>
@@ -308,7 +343,15 @@ export function AddressBook() {
 
         {book && (
           <p className="mt-6 flex items-center justify-center gap-1.5 text-[12px] text-ink-3">
-            <Lock size={12} /> Only you can see these addresses. HomeCard stores them encrypted and deletes them with your account.
+            {scope === 'household' ? (
+              <>
+                <Users size={12} /> Shared with everyone on this HomeCard server. Stored encrypted at rest.
+              </>
+            ) : (
+              <>
+                <Lock size={12} /> Only you can see these addresses. HomeCard stores them encrypted and deletes them with your account.
+              </>
+            )}
           </p>
         )}
       </div>
@@ -316,6 +359,7 @@ export function AddressBook() {
       {editing && (
         <RecipientEditor
           recipient={editing === 'new' ? null : editing}
+          scope={scope}
           groups={groups.map((g) => g.name)}
           onClose={() => setEditing(null)}
           onSaved={() => {
@@ -341,6 +385,7 @@ export function AddressBook() {
         <ImportCsv
           count={all.length}
           max={book?.max ?? 5000}
+          scope={scope}
           groups={groups.map((g) => g.name)}
           onClose={() => setImporting(false)}
           onImported={() => void load()}

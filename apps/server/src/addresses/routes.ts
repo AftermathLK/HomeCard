@@ -16,7 +16,18 @@ import { loadProject } from '../projects/store';
 import { audit } from '../security/audit';
 import { renderMailingPdf } from './print';
 import { getAddressSettings, saveAddressSettings, unitsOf, type StoredAddressSettings } from './settings';
-import { createRecipient, deleteRecipients, getRecipient, importRecipients, listRecipients, regroupRecipients, updateRecipient } from './store';
+import {
+  createRecipient,
+  deleteRecipients,
+  getRecipient,
+  importRecipients,
+  listAccessibleRecipients,
+  listRecipients,
+  moveRecipientScope,
+  parseScope,
+  regroupRecipients,
+  updateRecipient,
+} from './store';
 import { httpError } from '../util/fsx';
 
 /** One envelope / label PDF at a time per person (each one is a headless browser render). */
@@ -30,61 +41,94 @@ const printing = new Set<string>();
 export function registerAddressRoutes(app: FastifyInstance) {
   const noStore = (reply: FastifyReply) => reply.header('Cache-Control', 'private, no-store');
 
-  app.get('/api/addresses', async (req, reply): Promise<AddressBookDto> => {
+  app.get<{ Querystring: { scope?: string } }>('/api/addresses', async (req, reply): Promise<AddressBookDto> => {
     noStore(reply);
-    return { recipients: listRecipients(userOf(req).userId), max: MAX_RECIPIENTS };
+    const me = userOf(req);
+    if (req.query?.scope === 'all') {
+      return { recipients: listAccessibleRecipients(me.userId), max: MAX_RECIPIENTS };
+    }
+    const scope = parseScope(req.query?.scope);
+    return { scope, recipients: listRecipients(me.userId, scope), max: MAX_RECIPIENTS };
   });
 
-  app.get<{ Params: { id: string } }>('/api/addresses/:id', async (req, reply): Promise<Recipient> => {
+  app.get<{ Params: { id: string }; Querystring: { scope?: string } }>('/api/addresses/:id', async (req, reply): Promise<Recipient> => {
     noStore(reply);
-    const r = getRecipient(userOf(req).userId, req.params.id);
+    const scope = parseScope(req.query?.scope);
+    const r = getRecipient(userOf(req).userId, req.params.id, scope);
     if (!r) throw httpError(404, 'Not found');
     return r;
   });
 
-  app.post<{ Body: unknown }>('/api/addresses', async (req, reply): Promise<Recipient> => {
+  app.post<{ Body: unknown; Querystring: { scope?: string } }>('/api/addresses', async (req, reply): Promise<Recipient> => {
     noStore(reply);
-    return createRecipient(userOf(req).userId, req.body);
-  });
-
-  app.put<{ Params: { id: string }; Body: unknown }>('/api/addresses/:id', async (req, reply): Promise<Recipient> => {
-    noStore(reply);
-    return updateRecipient(userOf(req).userId, req.params.id, req.body);
-  });
-
-  app.delete<{ Params: { id: string } }>('/api/addresses/:id', async (req) => {
-    const deleted = deleteRecipients(userOf(req).userId, [req.params.id]);
-    if (!deleted) throw httpError(404, 'Not found');
-    return { deleted };
-  });
-
-  app.post<{ Body: { ids?: unknown } }>('/api/addresses/delete', async (req) => {
     const me = userOf(req);
-    const deleted = deleteRecipients(me.userId, req.body?.ids);
-    if (deleted > 1) audit({ event: 'addresses.deleted', userId: me.userId, username: me.username, ip: clientIp(req), detail: { count: deleted } });
+    const scope = parseScope(req.query?.scope);
+    const created = createRecipient(me.userId, req.body, scope);
+    if (scope === 'household') audit({ event: 'addresses.household_changed', userId: me.userId, username: me.username, ip: clientIp(req), detail: { action: 'create', count: 1 } });
+    return created;
+  });
+
+  app.put<{ Params: { id: string }; Body: unknown; Querystring: { scope?: string } }>('/api/addresses/:id', async (req, reply): Promise<Recipient> => {
+    noStore(reply);
+    const me = userOf(req);
+    const scope = parseScope(req.query?.scope);
+    const updated = updateRecipient(me.userId, req.params.id, req.body, scope);
+    if (scope === 'household') audit({ event: 'addresses.household_changed', userId: me.userId, username: me.username, ip: clientIp(req), detail: { action: 'update', count: 1 } });
+    return updated;
+  });
+
+  app.post<{ Params: { id: string }; Body: { from?: string; to?: string } }>('/api/addresses/:id/scope', async (req, reply): Promise<Recipient> => {
+    noStore(reply);
+    const me = userOf(req);
+    const fromScope = parseScope(req.body?.from);
+    const toScope = parseScope(req.body?.to);
+    const moved = moveRecipientScope(me.userId, req.params.id, fromScope, toScope);
+    audit({ event: 'addresses.household_changed', userId: me.userId, username: me.username, ip: clientIp(req), detail: { action: 'move', from: fromScope, to: toScope, count: 1 } });
+    return moved;
+  });
+
+  app.delete<{ Params: { id: string }; Querystring: { scope?: string } }>('/api/addresses/:id', async (req) => {
+    const me = userOf(req);
+    const scope = parseScope(req.query?.scope);
+    const deleted = deleteRecipients(me.userId, [req.params.id], scope);
+    if (!deleted) throw httpError(404, 'Not found');
+    if (scope === 'household') audit({ event: 'addresses.household_changed', userId: me.userId, username: me.username, ip: clientIp(req), detail: { action: 'delete', count: deleted } });
     return { deleted };
   });
 
-  app.post<{ Body: { ids?: unknown; add?: unknown; remove?: unknown } }>('/api/addresses/groups', async (req) => {
-    const updated = regroupRecipients(userOf(req).userId, req.body?.ids, req.body?.add, req.body?.remove);
+  app.post<{ Body: { ids?: unknown; scope?: string }; Querystring: { scope?: string } }>('/api/addresses/delete', async (req) => {
+    const me = userOf(req);
+    const scope = parseScope(req.query?.scope ?? req.body?.scope);
+    const deleted = deleteRecipients(me.userId, req.body?.ids, scope);
+    if (deleted > 1 || (scope === 'household' && deleted > 0)) {
+      audit({ event: 'addresses.deleted', userId: me.userId, username: me.username, ip: clientIp(req), detail: { scope, count: deleted } });
+    }
+    return { deleted };
+  });
+
+  app.post<{ Body: { ids?: unknown; add?: unknown; remove?: unknown; scope?: string }; Querystring: { scope?: string } }>('/api/addresses/groups', async (req) => {
+    const scope = parseScope(req.query?.scope ?? req.body?.scope);
+    const updated = regroupRecipients(userOf(req).userId, req.body?.ids, req.body?.add, req.body?.remove, scope);
     return { updated };
   });
 
-  app.post<{ Body: { recipients?: unknown } }>('/api/addresses/import', async (req, reply): Promise<RecipientImportResult> => {
+  app.post<{ Body: { recipients?: unknown; scope?: string }; Querystring: { scope?: string } }>('/api/addresses/import', async (req, reply): Promise<RecipientImportResult> => {
     noStore(reply);
     const me = userOf(req);
-    const r = importRecipients(me.userId, req.body?.recipients);
-    audit({ event: 'addresses.imported', userId: me.userId, username: me.username, ip: clientIp(req), detail: { added: r.added, duplicates: r.duplicates, invalid: r.invalid, overLimit: r.overLimit } });
+    const scope = parseScope(req.query?.scope ?? req.body?.scope);
+    const r = importRecipients(me.userId, req.body?.recipients, scope);
+    audit({ event: 'addresses.imported', userId: me.userId, username: me.username, ip: clientIp(req), detail: { scope, added: r.added, duplicates: r.duplicates, invalid: r.invalid, overLimit: r.overLimit } });
     return r;
   });
 
-  app.get('/api/addresses/export.csv', async (req, reply) => {
+  app.get<{ Querystring: { scope?: string } }>('/api/addresses/export.csv', async (req, reply) => {
     const me = userOf(req);
-    const list = listRecipients(me.userId);
-    audit({ event: 'addresses.exported', userId: me.userId, username: me.username, ip: clientIp(req), detail: { count: list.length } });
+    const scope = parseScope(req.query?.scope);
+    const list = listRecipients(me.userId, scope);
+    audit({ event: 'addresses.exported', userId: me.userId, username: me.username, ip: clientIp(req), detail: { scope, count: list.length } });
     noStore(reply);
     reply.header('Content-Type', 'text/csv; charset=utf-8');
-    reply.header('Content-Disposition', 'attachment; filename="homecard-addresses.csv"');
+    reply.header('Content-Disposition', `attachment; filename="homecard-${scope}-addresses.csv"`);
     return recipientsToCsv(list);
   });
 
@@ -112,7 +156,7 @@ export function registerAddressRoutes(app: FastifyInstance) {
       if (!sender.name || !sender.street1) throw httpError(400, 'Add your return address first');
     } else {
       const ids = req.body?.ids;
-      const list = listRecipients(me.userId);
+      const list = listAccessibleRecipients(me.userId);
       if (Array.isArray(ids)) {
         const want = new Set(ids.filter((x): x is string => typeof x === 'string'));
         recipients = list.filter((r) => want.has(r.id));

@@ -7,6 +7,7 @@ import {
   mapImportRows,
   parseCsv,
   RECIPIENT_FIELDS,
+  type AddressScope,
   type CsvDelimiter,
   type ImportMapping,
   type RecipientField,
@@ -44,12 +45,14 @@ interface Loaded {
 export function ImportCsv({
   count,
   max,
+  scope = 'personal',
   groups,
   onClose,
   onImported,
 }: {
   count: number;
   max: number;
+  scope?: AddressScope;
   groups: string[];
   onClose: () => void;
   onImported: (r: RecipientImportResult) => void;
@@ -94,7 +97,7 @@ export function ImportCsv({
   const run = async () => {
     setBusy(true);
     try {
-      const r = await api.post<RecipientImportResult>('/api/addresses/import', { recipients: mapped.recipients });
+      const r = await api.post<RecipientImportResult>('/api/addresses/import', { recipients: mapped.recipients, scope });
       setResult(r);
       onImported(r);
     } catch (e: any) {

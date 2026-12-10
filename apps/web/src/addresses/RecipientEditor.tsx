@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import clsx from 'clsx';
 import { Plus, Trash2 } from 'lucide-react';
-import { cleanGroups, RECIPIENT_FIELDS, type Recipient, type RecipientField, type RecipientInput } from '@homecard/shared';
+import { cleanGroups, RECIPIENT_FIELDS, type AddressScope, type Recipient, type RecipientField, type RecipientInput } from '@homecard/shared';
 import { Modal } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useUi } from '@/store/ui';
@@ -14,12 +14,14 @@ const blank = (): RecipientInput => ({ name: '', salutation: '', street1: '', st
 /** Add or edit one address book entry. */
 export function RecipientEditor({
   recipient,
+  scope = 'personal',
   groups,
   onClose,
   onSaved,
   onDelete,
 }: {
   recipient: Recipient | null;
+  scope?: AddressScope;
   groups: string[];
   onClose: () => void;
   onSaved: (r: Recipient) => void;
@@ -37,7 +39,8 @@ export function RecipientEditor({
     setBusy(true);
     try {
       const body = { ...form, groups: current };
-      const saved = recipient ? await api.put<Recipient>(`/api/addresses/${recipient.id}`, body) : await api.post<Recipient>('/api/addresses', body);
+      const qs = scope === 'household' ? '?scope=household' : '';
+      const saved = recipient ? await api.put<Recipient>(`/api/addresses/${recipient.id}${qs}`, body) : await api.post<Recipient>(`/api/addresses${qs}`, body);
       useUi.getState().toast(recipient ? 'Saved' : `Added ${saved.name}`, 'ok');
       onSaved(saved);
     } catch (e: any) {

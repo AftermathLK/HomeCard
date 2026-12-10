@@ -34,13 +34,17 @@ export interface RecipientInput {
   notes: string;
 }
 
+export type AddressScope = 'personal' | 'household';
+
 export interface Recipient extends RecipientInput {
   id: string;
+  scope?: AddressScope;
   createdAt: number;
   updatedAt: number;
 }
 
 export interface AddressBookDto {
+  scope?: AddressScope;
   recipients: Recipient[];
   /** The most entries one address book can hold. */
   max: number;

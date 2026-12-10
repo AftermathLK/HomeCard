@@ -1,21 +1,31 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import clsx from 'clsx';
-import { AlertTriangle, CheckCircle2, Download, FileArchive, FileImage, FileText, Maximize2, Printer, Share2, Trash2, X, ZoomIn } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Download, FileArchive, FileImage, FileText, Globe, Maximize2, Printer, Share2, Trash2, X, ZoomIn } from 'lucide-react';
 import {
+  availableNups,
+  computeImpositionLayout,
   DEFAULT_EXPORT_OPTIONS,
+  DEFAULT_IMPOSITION_OPTIONS,
   DPI_GOOD,
   DPI_MIN,
   formatBytes,
   getVendor,
+  hasMailMergeTokens,
   pagePixels,
   buildRenderPages,
   SURFACE_INFO,
   shareDpi,
+  type AddressBookDto,
   type CardProject,
+  type DuplexFlip,
   type ExportFileInfo,
   type ExportFormat,
   type ExportOptions,
   type ExportRecord,
+  type Recipient,
+  type SheetImpositionOptions,
+  type SheetNup,
+  type SheetSize,
 } from '@homecard/shared';
 import { Modal, ProgressBar, Section, Segmented, Slider, Spinner, Toggle } from '@/components/ui';
 import { useGuardian } from '@/editor/GuardianHost';
@@ -31,6 +41,7 @@ const FORMATS: Array<{ id: ExportFormat; name: string; hint: string; icon: React
   { id: 'png', name: 'PNG 300 DPI', hint: 'Lossless images, one per side. Accepted everywhere.', icon: <FileImage size={18} /> },
   { id: 'jpeg', name: 'JPEG 300 DPI', hint: 'Maximum-quality 4:4:4 JPEG — what Mpix, Shutterfly & Costco expect.', icon: <Printer size={18} /> },
   { id: 'share', name: 'Digital Share Pack', hint: '1080 px images for texting, email and social. No bleed.', icon: <Share2 size={18} /> },
+  { id: 'html', name: 'Interactive E-Card (.html)', hint: 'Single offline file recipients open in any browser to flip or open the card in 3D.', icon: <Globe size={18} /> },
 ];
 
 const fileUrl = (rec: ExportRecord, f: ExportFileInfo, download = false) => `/api/exports/${enc(rec.id)}/files/${enc(f.name)}${download ? '?download=1' : ''}`;
@@ -61,7 +72,34 @@ function ExportDialog({ project }: { project: CardProject }) {
   const [activeId, setActiveId] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
   const [confirmRed, setConfirmRed] = useState(false);
+  const [mergeRecipients, setMergeRecipients] = useState<Recipient[]>([]);
+  const [mergeMode, setMergeMode] = useState<'off' | 'all' | 'group'>('off');
+  const [mergeGroup, setMergeGroup] = useState('');
+  const usesMailMerge = useMemo(() => hasMailMergeTokens(project), [project]);
   const set = (patch: Partial<ExportOptions>) => setOpts((o) => ({ ...o, ...patch }));
+
+  useEffect(() => {
+    if (!usesMailMerge) return;
+    api.get<AddressBookDto>('/api/addresses?scope=all').then(
+      (b) => setMergeRecipients(b.recipients),
+      () => {},
+    );
+  }, [usesMailMerge]);
+
+  const mergeGroups = useMemo(() => {
+    const s = new Set<string>();
+    for (const r of mergeRecipients) for (const g of r.groups) s.add(g);
+    return [...s].sort((a, b) => a.localeCompare(b));
+  }, [mergeRecipients]);
+
+  const chosenMergeIds = useMemo(() => {
+    if (!usesMailMerge || opts.format !== 'pdf' || mergeMode === 'off') return [];
+    const list =
+      mergeMode === 'group' && mergeGroup
+        ? mergeRecipients.filter((r) => r.groups.some((g) => g.toLowerCase() === mergeGroup.toLowerCase()))
+        : mergeRecipients;
+    return list.slice(0, 100).map((r) => r.id);
+  }, [usesMailMerge, opts.format, mergeMode, mergeGroup, mergeRecipients]);
 
   useEffect(() => {
     void useAssets.getState().loadHealth(true).catch(() => null);
@@ -84,19 +122,43 @@ function ExportDialog({ project }: { project: CardProject }) {
   const active = history.find((h) => h.id === activeId) ?? null;
   const ghostscript = !!health?.ghostscript.available;
   const cmykProfiles = (health?.iccProfiles ?? []).filter((p) => p.colorSpace === 'cmyk');
+  const imp: SheetImpositionOptions = opts.imposition ?? DEFAULT_IMPOSITION_OPTIONS;
+  const setImp = (patch: Partial<SheetImpositionOptions>) => set({ imposition: { ...imp, ...patch } });
+
+  const baseCardPages = useMemo(
+    () => buildRenderPages(project.format, { surfaces: opts.surfaces, includeBleed: opts.includeBleed, cropMarks: false, layout: opts.layout }),
+    [opts.surfaces, opts.includeBleed, opts.layout, project.format],
+  );
+  const validNups = useMemo(
+    () => (baseCardPages[0] ? availableNups(baseCardPages[0], imp.sheetSize, imp.gutterIn) : []),
+    [baseCardPages, imp.sheetSize, imp.gutterIn],
+  );
+  const impLayout = useMemo(
+    () => (imp.enabled && opts.format === 'pdf' && baseCardPages[0] ? computeImpositionLayout(baseCardPages[0], imp) : null),
+    [imp, opts.format, baseCardPages],
+  );
 
   // Predicted output size, using the same page builder the renderer uses.
   const predicted = useMemo(() => {
-    if (opts.format === 'share') {
-      const dpi = shareDpi(project.format);
+    if (opts.format === 'share' || opts.format === 'html') {
+      const targetPx = opts.format === 'html' && opts.htmlQuality === 'high' ? 1600 : 1080;
+      const dpi = shareDpi(project.format, targetPx);
       return buildRenderPages(project.format, { surfaces: opts.surfaces, includeBleed: false, cropMarks: false, layout: 'panels' }).map((p) => ({ label: p.label, ...pagePixels(p, dpi), dpi }));
+    }
+    if (impLayout?.fits) {
+      const px = pagePixels({ widthIn: impLayout.sheetW, heightIn: impLayout.sheetH }, opts.dpi);
+      return baseCardPages.map((p) => ({
+        label: `${p.label} (${imp.nup}-up ${imp.sheetSize.toUpperCase()})`,
+        ...px,
+        dpi: opts.dpi,
+      }));
     }
     return buildRenderPages(project.format, { surfaces: opts.surfaces, includeBleed: opts.includeBleed, cropMarks: opts.cropMarks, layout: opts.layout }).map((p) => ({
       label: p.label,
       ...pagePixels(p, opts.dpi),
       dpi: opts.dpi,
     }));
-  }, [opts, project.format]);
+  }, [opts, project.format, impLayout, baseCardPages, imp.nup, imp.sheetSize]);
 
   const start = async () => {
     if (report?.status === 'red' && !confirmRed) {
@@ -106,7 +168,8 @@ function ExportDialog({ project }: { project: CardProject }) {
     setStarting(true);
     try {
       await useEditor.getState().saveNow();
-      const rec = await api.post<ExportRecord>('/api/exports', { projectId: project.id, options: opts });
+      const payloadOpts: ExportOptions = chosenMergeIds.length ? { ...opts, mailMergeRecipientIds: chosenMergeIds } : { ...opts, mailMergeRecipientIds: undefined };
+      const rec = await api.post<ExportRecord>('/api/exports', { projectId: project.id, options: payloadOpts });
       setHistory((h) => [rec, ...h.filter((x) => x.id !== rec.id)]);
       setActiveId(rec.id);
       setConfirmRed(false);
@@ -157,7 +220,7 @@ function ExportDialog({ project }: { project: CardProject }) {
                 );
               })}
             </div>
-            {project.format.fold === 'folded' && opts.format !== 'share' && (
+            {project.format.fold === 'folded' && opts.format !== 'share' && opts.format !== 'html' && (
               <div className="mt-2.5">
                 <Segmented
                   size="sm"
@@ -172,10 +235,121 @@ function ExportDialog({ project }: { project: CardProject }) {
               </div>
             )}
           </Section>
-          {opts.format !== 'share' ? (
+          {opts.format !== 'share' && opts.format !== 'html' ? (
             <Section title="Print settings">
               <Toggle checked={opts.includeBleed} onChange={(v) => set({ includeBleed: v })} label={`Include ${len(project.format.bleedIn)} bleed`} hint="Background extends past the trim so there are no white slivers. Leave on unless your printer says otherwise." />
-              <Toggle checked={opts.cropMarks} onChange={(v) => set({ cropMarks: v })} label="Crop marks" hint="Adds trim marks in a white margin — for print shops that cut by hand. Labs like Mpix don’t want them." />
+              {!(opts.format === 'pdf' && imp.enabled) && (
+                <Toggle checked={opts.cropMarks} onChange={(v) => set({ cropMarks: v })} label="Crop marks" hint="Adds trim marks in a white margin — for print shops that cut by hand. Labs like Mpix don’t want them." />
+              )}
+              {opts.format === 'pdf' && (
+                <div className="mt-2 space-y-2 border-t border-line pt-2.5">
+                  <Toggle
+                    checked={imp.enabled}
+                    onChange={(v) => {
+                      const nextNup = validNups.includes(imp.nup) ? imp.nup : (validNups[validNups.length - 1] ?? 1);
+                      setImp({ enabled: v, nup: nextNup });
+                    }}
+                    label="Home printer sheet (N-up)"
+                    hint="Tile multiple cards onto US Letter or A4 cardstock with cut marks and duplex back alignment."
+                  />
+                  {imp.enabled && (
+                    <div className="space-y-2 rounded-lg border border-line bg-white p-2.5">
+                      <div>
+                        <div className="label">Sheet size</div>
+                        <Segmented
+                          size="sm"
+                          value={imp.sheetSize}
+                          onChange={(v) => {
+                            const sheetSize = v as SheetSize;
+                            const ok = baseCardPages[0] ? availableNups(baseCardPages[0], sheetSize, imp.gutterIn) : [1 as SheetNup];
+                            setImp({ sheetSize, nup: ok.includes(imp.nup) ? imp.nup : (ok[ok.length - 1] ?? 1) });
+                          }}
+                          options={[
+                            { value: 'letter', label: 'US Letter' },
+                            { value: 'a4', label: 'A4' },
+                          ]}
+                        />
+                      </div>
+                      <div>
+                        <div className="label">Cards per sheet</div>
+                        <div className="flex gap-1">
+                          {([1, 2, 4] as const).map((n) => {
+                            const ok = validNups.includes(n);
+                            return (
+                              <button
+                                key={n}
+                                disabled={!ok}
+                                onClick={() => setImp({ nup: n })}
+                                className={clsx('chip flex-1 justify-center', imp.nup === n && ok && 'chip-on', !ok && 'opacity-40 cursor-not-allowed')}
+                                title={ok ? `${n} card${n > 1 ? 's' : ''} per sheet` : `Doesn’t fit ${n}-up on ${imp.sheetSize.toUpperCase()}`}
+                              >
+                                {n}-up
+                              </button>
+                            );
+                          })}
+                        </div>
+                        {impLayout && !impLayout.fits && (
+                          <p className="mt-1 text-[11px] text-bad">Card is too large for {imp.nup}-up on {imp.sheetSize.toUpperCase()}.</p>
+                        )}
+                        {impLayout?.fits && (
+                          <p className="mt-1 text-[11px] text-ink-3">
+                            {impLayout.cols}×{impLayout.rows} on {impLayout.sheetW > impLayout.sheetH ? 'landscape' : 'portrait'} {imp.sheetSize.toUpperCase()}
+                            {impLayout.rotateSlotDeg === 90 ? ' (cards rotated 90°)' : ''}.
+                          </p>
+                        )}
+                      </div>
+                      {baseCardPages.length > 1 && (
+                        <div>
+                          <div className="label">Duplex flip edge</div>
+                          <Segmented
+                            size="sm"
+                            value={imp.duplexFlip}
+                            onChange={(v) => setImp({ duplexFlip: v as DuplexFlip })}
+                            options={[
+                              { value: 'long', label: 'Long edge' },
+                              { value: 'short', label: 'Short edge' },
+                            ]}
+                          />
+                        </div>
+                      )}
+                      <Toggle checked={imp.cropMarks} onChange={(v) => setImp({ cropMarks: v })} label="Cut marks" />
+                      {project.format.fold === 'folded' && opts.layout === 'spreads' && (
+                        <Toggle checked={imp.foldMarks} onChange={(v) => setImp({ foldMarks: v })} label="Fold marks" />
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+              {opts.format === 'pdf' && usesMailMerge && (
+                <div className="mt-2 space-y-2 border-t border-line pt-2.5">
+                  <div className="label">Mail-merge personalization</div>
+                  <Segmented
+                    size="sm"
+                    value={mergeMode}
+                    onChange={(v) => setMergeMode(v as 'off' | 'all' | 'group')}
+                    options={[
+                      { value: 'off', label: 'Single card' },
+                      { value: 'all', label: `All (${Math.min(100, mergeRecipients.length)})` },
+                      ...(mergeGroups.length ? [{ value: 'group', label: 'Group' }] : []),
+                    ]}
+                  />
+                  {mergeMode === 'group' && (
+                    <select className="input" value={mergeGroup} onChange={(e) => setMergeGroup(e.target.value)}>
+                      <option value="">Choose a group…</option>
+                      {mergeGroups.map((g) => (
+                        <option key={g} value={g}>{g}</option>
+                      ))}
+                    </select>
+                  )}
+                  <p className="text-[11px] text-ink-3">
+                    {chosenMergeIds.length
+                      ? `Generates one personalized PDF containing ${chosenMergeIds.length} card${chosenMergeIds.length === 1 ? '' : 's'} (up to 100 per batch).`
+                      : mergeRecipients.length
+                        ? 'Your card has mail-merge tokens. Pick All or a Group to generate a personalized batch PDF.'
+                        : 'Add contacts in Addresses to personalize this card in bulk.'}
+                  </p>
+                </div>
+              )}
               {opts.format === 'pdf' && (
                 <div className="mt-2">
                   <div className="label">Colour</div>
@@ -210,6 +384,21 @@ function ExportDialog({ project }: { project: CardProject }) {
                 </div>
               )}
               {opts.format === 'jpeg' && <Slider label="JPEG quality" min={98} max={100} step={1} value={opts.jpegQuality} format={(v) => `${v}%`} onChange={(v) => set({ jpegQuality: v })} />}
+            </Section>
+          ) : opts.format === 'html' ? (
+            <Section title="Interactive E-Card">
+              <Segmented
+                size="sm"
+                value={opts.htmlQuality ?? 'email'}
+                onChange={(v) => set({ htmlQuality: v as 'email' | 'high' })}
+                options={[
+                  { value: 'email', label: 'Email-friendly (1080 px)' },
+                  { value: 'high', label: 'High-res (1600 px)' },
+                ]}
+              />
+              <p className="mt-1.5 text-[11px] text-ink-3">
+                Packages your trimmed card into one offline <code>.html</code> file — zero server exposure, works forever. Send via AirDrop, messaging, or as an email attachment (recipients open it in their browser).
+              </p>
             </Section>
           ) : (
             <Section title="Share pack">

@@ -149,6 +149,17 @@ const MIGRATIONS: string[] = [
     updated_at       INTEGER NOT NULL
   );
   `,
+  /* 6: optional household shared address book, sealed with household AAD (encrypted at rest, shared across household accounts) */ `
+  CREATE TABLE shared_recipients (
+    id               TEXT PRIMARY KEY,
+    created_by       TEXT REFERENCES users(id) ON DELETE SET NULL,
+    data_iv          BLOB NOT NULL,
+    data_ciphertext  BLOB NOT NULL,
+    data_tag         BLOB NOT NULL,
+    created_at       INTEGER NOT NULL,
+    updated_at       INTEGER NOT NULL
+  );
+  `,
 ];
 
 function migrate(d: DatabaseSync) {

@@ -233,13 +233,29 @@ export interface ScrimElement extends ElementBase {
   extent: number;
 }
 
+export type QrEcc = 'L' | 'M' | 'Q' | 'H';
+
+export interface QrCodeElement extends ElementBase {
+  type: 'qr';
+  /** User-entered http(s):// hyperlink (RSVP, event page, registry). */
+  url: string;
+  /** Optional short label printed underneath (e.g. "Scan to RSVP"). */
+  caption?: string;
+  fg: ColorRef;
+  bg: ColorRef;
+  ecc: QrEcc;
+  /** Include the standard 4-module quiet zone around the QR matrix. */
+  quietZone: boolean;
+}
+
 export type CardElement =
   | PhotoElement
   | TextElement
   | OrnamentElement
   | StickerElement
   | ShapeElement
-  | ScrimElement;
+  | ScrimElement
+  | QrCodeElement;
 
 export type CardElementType = CardElement['type'];
 
@@ -357,7 +373,23 @@ export interface ProjectSummary {
 
 /* ---------- Export ---------- */
 
-export type ExportFormat = 'png' | 'jpeg' | 'pdf' | 'share';
+export type ExportFormat = 'png' | 'jpeg' | 'pdf' | 'share' | 'html';
+export type SheetSize = 'letter' | 'a4';
+export type SheetNup = 1 | 2 | 4;
+export type DuplexFlip = 'long' | 'short';
+
+export interface SheetImpositionOptions {
+  enabled: boolean;
+  sheetSize: SheetSize;
+  nup: SheetNup;
+  cropMarks: boolean;
+  foldMarks: boolean;
+  duplexFlip: DuplexFlip;
+  gutterIn: number;
+  /** Fine back-side alignment offset for home duplex printers (mm, -5..5). */
+  backNudgeXMm?: number;
+  backNudgeYMm?: number;
+}
 
 export interface ExportOptions {
   format: ExportFormat;
@@ -369,12 +401,16 @@ export interface ExportOptions {
   layout: 'panels' | 'spreads';
   jpegQuality: number;
   shareFormat: 'jpeg' | 'png';
+  htmlQuality?: 'email' | 'high';
   dpi: number;
+  imposition?: SheetImpositionOptions;
+  /** Optional list of address-book recipient IDs for batch mail-merge PDF export. */
+  mailMergeRecipientIds?: string[];
 }
 
 export interface ExportFileInfo {
   name: string;
-  kind: 'print' | 'share' | 'pdf' | 'zip';
+  kind: 'print' | 'share' | 'pdf' | 'zip' | 'html';
   surface?: SurfaceId | 'spread-outside' | 'spread-inside' | 'all';
   widthPx?: number;
   heightPx?: number;

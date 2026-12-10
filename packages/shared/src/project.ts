@@ -142,16 +142,59 @@ export function changeGreeting(project: CardProject, style: GreetingStyle, varia
 
 /* ---------------- Tokens ---------------- */
 
-export function resolveTokens(text: string, project: Pick<CardProject, 'familyName' | 'year'>): string {
+export interface MailMergeRecipient {
+  name: string;
+  salutation?: string;
+}
+
+const MAIL_MERGE_RE = /\{\{\s*(salutation|recipient_name|recipient)\s*\}\}/i;
+
+export function resolveTokens(
+  text: string,
+  project: Pick<CardProject, 'familyName' | 'year'>,
+  recipient?: MailMergeRecipient | null,
+): string {
   if (!text || text.indexOf('{{') < 0) return text;
   const fam = project.familyName?.trim() || PLACEHOLDER_FAMILY;
   const initial = (project.familyName?.trim().replace(/^the\s+/i, '') || 'S').charAt(0).toUpperCase();
+  const recipientName = recipient?.name?.trim() || recipient?.salutation?.trim() || 'The Rivera Family';
+  const salutation = recipient?.salutation?.trim() || recipient?.name?.trim() || 'Friends';
   return text
     .replace(/\{\{\s*family\s*\}\}/gi, fam)
     .replace(/\{\{\s*year\s*\}\}/gi, String(project.year))
     .replace(/\{\{\s*nextYear\s*\}\}/gi, String(project.year + 1))
     .replace(/\{\{\s*lastYear\s*\}\}/gi, String(project.year - 1))
-    .replace(/\{\{\s*initial\s*\}\}/gi, initial);
+    .replace(/\{\{\s*initial\s*\}\}/gi, initial)
+    .replace(/\{\{\s*salutation\s*\}\}/gi, salutation)
+    .replace(/\{\{\s*recipient_name\s*\}\}/gi, recipientName)
+    .replace(/\{\{\s*recipient\s*\}\}/gi, recipientName);
+}
+
+/** True when any visible text element on the card uses {{salutation}} or {{recipient_name}}. */
+export function hasMailMergeTokens(project: CardProject): boolean {
+  for (const s of project.surfaces) {
+    for (const el of s.elements) {
+      if (el.type === 'text' && !el.hidden && MAIL_MERGE_RE.test(el.text)) return true;
+    }
+  }
+  return false;
+}
+
+/** Returns a cloned project with mail-merge tokens resolved for one specific recipient. */
+export function applyMailMergeToProject(project: CardProject, recipient: MailMergeRecipient): CardProject {
+  const copy: CardProject = JSON.parse(JSON.stringify(project));
+  const recipientName = recipient.name?.trim() || recipient.salutation?.trim() || 'The Rivera Family';
+  const salutation = recipient.salutation?.trim() || recipient.name?.trim() || 'Friends';
+  for (const s of copy.surfaces) {
+    for (const el of s.elements) {
+      if (el.type !== 'text' || !el.text || el.text.indexOf('{{') < 0) continue;
+      el.text = el.text
+        .replace(/\{\{\s*salutation\s*\}\}/gi, salutation)
+        .replace(/\{\{\s*recipient_name\s*\}\}/gi, recipientName)
+        .replace(/\{\{\s*recipient\s*\}\}/gi, recipientName);
+    }
+  }
+  return copy;
 }
 
 /**

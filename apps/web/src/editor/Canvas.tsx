@@ -65,6 +65,7 @@ export function Canvas() {
   const cropId = useUi((s) => s.cropId);
   const editingId = useUi((s) => s.editingTextId);
   const compareIds = useUi((s) => s.compareIds);
+  const mailMergePreview = useUi((s) => s.mailMergePreview);
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -112,8 +113,8 @@ export function Canvas() {
   );
 
   const env = useMemo<RenderEnv>(
-    () => ({ mode: 'editor', dpi: 96, compareIds, hiddenIds: editingId ? new Set([editingId]) : undefined, showEmptySlots: true }),
-    [compareIds, editingId],
+    () => ({ mode: 'editor', dpi: 96, compareIds, hiddenIds: editingId ? new Set([editingId]) : undefined, showEmptySlots: true, recipient: mailMergePreview }),
+    [compareIds, editingId, mailMergePreview],
   );
 
   const selectedEls = useMemo(() => (surface ? surface.elements.filter((e) => selection.includes(e.id)) : []), [surface, selection]);
@@ -271,7 +272,7 @@ export function Canvas() {
       if (!el) return;
       const dX = (e.clientX - g.sx) / k;
       const dY = (e.clientY - g.sy) / k;
-      const keepAspect = (el.type === 'ornament' || el.type === 'sticker') ? !e.shiftKey : e.shiftKey;
+      const keepAspect = (el.type === 'ornament' || el.type === 'sticker' || el.type === 'qr') ? !e.shiftKey : e.shiftKey;
       let r = resizeBox(g.start, g.hx, g.hy, dX, dY, keepAspect, 0.1);
       if (!g.start.rotation && !e.altKey && !keepAspect) {
         const lines = snapLines(project.format, surface.elements, new Set([g.id]));
