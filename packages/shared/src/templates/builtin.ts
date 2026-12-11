@@ -740,6 +740,11 @@ export const BUILTIN_TEMPLATES: TemplateDef[] = [
       ];
     },
   }),
+  def({
+    id: 'blank', name: 'Blank', description: 'Empty page — ideal for handwriting inside a folded card.',
+    kinds: ['inside', 'back'], photos: 0, category: 'typography',
+    build: () => [],
+  }),
 ];
 
 export function getBuiltinTemplate(id: string) {

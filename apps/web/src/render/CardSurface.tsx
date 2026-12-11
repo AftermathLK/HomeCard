@@ -29,6 +29,7 @@ import {
   resolveColor,
   resolveTokens,
   straightenAngle,
+  surfaceTheme,
   textFont,
   validateQrUrl,
   withAlpha,
@@ -91,15 +92,19 @@ export interface CardSurfaceProps {
 export const CardSurface = memo(function CardSurface({ project, surface, packs }: CardSurfaceProps) {
   const env = useContext(RenderEnvContext);
   const f = project.format;
+  const surfaceProject = useMemo(
+    () => (surface.colorOverrides && Object.keys(surface.colorOverrides).length ? { ...project, theme: surfaceTheme(project, surface) } : project),
+    [project, surface],
+  );
   return (
     <div
       className="hc-surface"
       data-surface={surface.id}
       style={{ position: 'relative', width: IN(f.widthIn), height: IN(f.heightIn), overflow: 'visible', isolation: 'isolate' }}
     >
-      <SurfaceBackground project={project} surface={surface} packs={packs} />
+      <SurfaceBackground project={surfaceProject} surface={surface} packs={packs} />
       {surface.elements.map((el) =>
-        el.hidden || env.hiddenIds?.has(el.id) ? null : <ElementView key={el.id} el={el} project={project} packs={packs} />,
+        el.hidden || env.hiddenIds?.has(el.id) ? null : <ElementView key={el.id} el={el} project={surfaceProject} packs={packs} />,
       )}
     </div>
   );

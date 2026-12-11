@@ -11,6 +11,7 @@ import {
   formatBytes,
   getVendor,
   hasMailMergeTokens,
+  isInsideBlank,
   pagePixels,
   buildRenderPages,
   SURFACE_INFO,
@@ -61,11 +62,12 @@ function ExportDialog({ project }: { project: CardProject }) {
   const vendor = getVendor(project.format.vendorId);
   const { dims, len } = useMeasure();
   const allSurfaces = project.surfaces.map((s) => s.id);
+  const blankInside = isInsideBlank(project);
   const [opts, setOpts] = useState<ExportOptions>(() => ({
     ...DEFAULT_EXPORT_OPTIONS,
     format: vendor.recommendedFormat,
     colorProfile: 'srgb',
-    surfaces: allSurfaces,
+    surfaces: blankInside ? allSurfaces.filter((s) => s === 'front' || s === 'back') : allSurfaces,
     layout: project.format.fold === 'folded' ? 'spreads' : 'panels',
   }));
   const [history, setHistory] = useState<ExportRecord[]>([]);

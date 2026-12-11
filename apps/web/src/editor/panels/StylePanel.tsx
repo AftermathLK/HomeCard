@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import clsx from 'clsx';
-import { Check, Copy, Palette, Sparkles, Wallpaper, Wand2 } from 'lucide-react';
+import { Check, Copy, Palette, RotateCcw, Sparkles, Wallpaper, Wand2 } from 'lucide-react';
 import {
   BUILTIN_FOILS,
   FONT_PAIRINGS,
@@ -10,6 +10,8 @@ import {
   mergePalettes,
   resolveColor,
   resolveTokens,
+  SURFACE_INFO,
+  surfaceTheme,
   THEME_TOKEN_LABELS,
   THEME_TOKENS,
   type FontPairing,
@@ -29,12 +31,19 @@ import { useUi } from '@/store/ui';
 
 export function PalettePanel() {
   const project = useProject();
+  const surfaceId = useEditor((s) => s.surfaceId);
   const packs = useAssets((s) => s.packs);
   const [harmony, setHarmony] = useState<{ palette: PaletteColor[]; themes: HarmonyTheme[] } | null>(null);
   const [busy, setBusy] = useState(false);
   const [custom, setCustom] = useState(false);
+  const [colorScope, setColorScope] = useState<'all' | 'page'>('all');
   if (!project) return null;
   const ed = useEditor.getState();
+  const surface = project.surfaces.find((s) => s.id === surfaceId);
+  const pageTheme = surfaceTheme(project, surface);
+  const pageOverrides = surface?.colorOverrides ?? {};
+  const pageOverrideCount = Object.keys(pageOverrides).length;
+  const pageLabel = SURFACE_INFO[surfaceId].label;
   const occ = getOccasion(project.occasionId);
   const packPalettes = packs
     .filter((p) => p.palettes.length)
@@ -140,28 +149,71 @@ export function PalettePanel() {
         }
       >
         {custom ? (
-          <div className="space-y-1.5">
-            {THEME_TOKENS.map((k) => (
-              <ColorField
-                key={k}
-                label={THEME_TOKEN_LABELS[k]}
-                value={project.theme.colors[k].slice(0, 7)}
-                onChange={(hex) =>
-                  ed.edit((d) => {
-                    d.theme.colors[k] = hex;
-                    d.theme.paletteName = 'Custom';
-                  }, `theme:${k}`)
-                }
+          <div className="space-y-2">
+            {project.surfaces.length > 1 && (
+              <Segmented
+                size="sm"
+                value={colorScope}
+                onChange={(v) => setColorScope(v as 'all' | 'page')}
+                options={[
+                  { value: 'all', label: 'All pages' },
+                  { value: 'page', label: `${pageLabel}${pageOverrideCount ? ` (${pageOverrideCount})` : ''}` },
+                ]}
               />
-            ))}
-            <p className="pt-1 text-xs text-ink-3">The Print Guardian warns if text colours get too close to what’s behind them.</p>
+            )}
+            <div className="space-y-1.5">
+              {THEME_TOKENS.map((k) => {
+                const isOverridden = colorScope === 'page' && pageOverrides[k] !== undefined;
+                const val = (colorScope === 'page' ? pageTheme.colors[k] : project.theme.colors[k]).slice(0, 7);
+                return (
+                  <ColorField
+                    key={`${colorScope}:${k}`}
+                    label={isOverridden ? `${THEME_TOKEN_LABELS[k]} •` : THEME_TOKEN_LABELS[k]}
+                    value={val}
+                    onChange={(hex) =>
+                      ed.edit((d) => {
+                        if (colorScope === 'page') {
+                          const s = d.surfaces.find((x) => x.id === surfaceId);
+                          if (s) {
+                            s.colorOverrides = { ...(s.colorOverrides ?? {}), [k]: hex };
+                          }
+                        } else {
+                          d.theme.colors[k] = hex;
+                          d.theme.paletteName = 'Custom';
+                        }
+                      }, `theme:${colorScope}:${surfaceId}:${k}`)
+                    }
+                  />
+                );
+              })}
+            </div>
+            {colorScope === 'page' && pageOverrideCount > 0 && (
+              <button
+                className="btn btn-sm w-full"
+                onClick={() =>
+                  ed.edit((d) => {
+                    const s = d.surfaces.find((x) => x.id === surfaceId);
+                    if (s) delete s.colorOverrides;
+                  }, null)
+                }
+              >
+                <RotateCcw size={13} /> Reset {pageLabel.toLowerCase()} to card colours
+              </button>
+            )}
+            <p className="pt-1 text-xs text-ink-3">
+              {colorScope === 'page'
+                ? `Only changes the ${pageLabel.toLowerCase()}. Other pages keep the card’s main palette.`
+                : 'The Print Guardian warns if text colours get too close to what’s behind them.'}
+            </p>
           </div>
         ) : (
           <div className="flex items-center gap-1.5">
             {THEME_TOKENS.slice(0, 6).map((k) => (
-              <Swatch key={k} color={project.theme.colors[k]} title={THEME_TOKEN_LABELS[k]} size={22} />
+              <Swatch key={k} color={pageTheme.colors[k]} title={THEME_TOKEN_LABELS[k]} size={22} />
             ))}
-            <span className="ml-1 truncate text-xs text-ink-3">{project.theme.paletteName ?? 'Custom'}</span>
+            <span className="ml-1 truncate text-xs text-ink-3">
+              {pageOverrideCount ? `${pageLabel} custom` : project.theme.paletteName ?? 'Custom'}
+            </span>
           </div>
         )}
       </Section>

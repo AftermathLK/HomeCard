@@ -7,7 +7,7 @@ import { effectiveDpi, facesOnCard, orientedFill, significantFaces } from './cro
 import { SURFACE_INFO, safeRect, trimRect, type RectIn } from './formats';
 import { photoContentBox } from './geometry';
 import { PLACEHOLDER_FAMILY, PLACEHOLDER_PATTERNS } from './holidays';
-import { resolveTokens } from './project';
+import { resolveTokens, surfaceTheme } from './project';
 import { encodeQr, QR_MIN_MODULE_IN, QR_MIN_PRINT_IN, validateQrUrl } from './qr';
 import type { CardFormat, CardProject, PhotoElement, SurfaceBackground, SurfaceId, TextElement } from './types';
 
@@ -295,8 +295,9 @@ export function runGuardian(project: CardProject, input: GuardianInput): Guardia
           });
         }
         // Contrast
-        const fgHex = resolveColor(el.fg, project.theme, '#111111');
-        const bgHex = resolveColor(el.bg, project.theme, '#ffffff');
+        const sTheme = surfaceTheme(project, s);
+        const fgHex = resolveColor(el.fg, sTheme, '#111111');
+        const bgHex = resolveColor(el.bg, sTheme, '#ffffff');
         const qrCr = contrastRatio(fgHex, bgHex);
         if (qrCr < 4.5) {
           add({

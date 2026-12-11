@@ -320,6 +320,8 @@ export interface Surface {
   templateId: string;
   templateParams: TemplateParams;
   background: SurfaceBackground;
+  /** Optional per-page overrides for theme colour tokens (background, text, accent, …). */
+  colorOverrides?: Partial<ThemeColors>;
   elements: CardElement[];
   /** Photos that did not fit the current template (restored on switch). */
   photoStash: PhotoFill[];

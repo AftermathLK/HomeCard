@@ -16,13 +16,16 @@ import {
   getVendor,
   GREETING_STYLES,
   isCustomSizeId,
+  isInsideBlank,
   isSideFold,
   makeFormat,
+  makeInsideBlank,
   MAX_CARD_IN,
   MAX_SAVED_SIZES,
   MIN_CARD_IN,
   OCCASION_CATEGORIES,
   OCCASIONS,
+  populateInsideSurfaces,
   round,
   SAVED_SIZE_PREFIX,
   savedSizeOption,
@@ -161,6 +164,8 @@ export interface FormatChoice {
   orientation: 'portrait' | 'landscape';
   fold: CardFormat['fold'];
   includeBack: boolean;
+  /** Folded cards only: leave inside-left and inside-right blank white for handwriting. */
+  blankInside?: boolean;
   vendorId: string;
   customW: number;
   customH: number;
@@ -373,9 +378,18 @@ export function FormatFields({ value, onChange }: { value: FormatChoice; onChang
             ? 'A single sheet — front and (optionally) a printed back. The most common photo card.'
             : `Folds to ${dims(fmt.widthIn, fmt.heightIn)} (${isSideFold(fmt) ? 'side' : 'top'} fold). Printed as two ${isSideFold(fmt) ? dims(fmt.widthIn * 2, fmt.heightIn) : dims(fmt.widthIn, fmt.heightIn * 2)} spreads — outside and inside.`}
         </p>
-        {value.fold === 'flat' && (
+        {value.fold === 'flat' ? (
           <div className="mt-1.5">
             <Toggle checked={value.includeBack} onChange={(v) => set({ includeBack: v })} label="Design the back too" hint="Extra photos, a family letter, or a return address." />
+          </div>
+        ) : (
+          <div className="mt-1.5">
+            <Toggle
+              checked={!!value.blankInside}
+              onChange={(v) => set({ blankInside: v })}
+              label="Blank inside pages"
+              hint="Leave the inside plain white with no text — ideal for handwriting on pre-scored cardstock."
+            />
           </div>
         )}
       </div>
@@ -483,19 +497,39 @@ export function CardSetupPanel() {
   const hidden = useHolidays((s) => s.prefs.hiddenOccasions);
   if (!project) return null;
   const ed = useEditor.getState();
-  const choice = fmt ?? formatChoiceOf(project.format);
+  const insideBlank = isInsideBlank(project);
+  const choice = fmt ?? { ...formatChoiceOf(project.format), blankInside: insideBlank };
   const occ = getOccasion(project.occasionId);
 
   const applyFormat = (v: FormatChoice) => {
     setFmt(v);
-    const next = makeFormat(v);
     const p = useEditor.getState().project!;
-    ed.commit(changeFormat(p, next));
+    const wasBlank = isInsideBlank(p);
+    const next = makeFormat(v);
+    const onlyBlankChanged =
+      v.fold === 'folded' &&
+      p.format.fold === 'folded' &&
+      v.sizeId === p.format.sizeId &&
+      v.vendorId === p.format.vendorId &&
+      Math.abs(next.widthIn - p.format.widthIn) < 1e-4 &&
+      Math.abs(next.heightIn - p.format.heightIn) < 1e-4 &&
+      Boolean(v.blankInside) !== wasBlank;
+    if (onlyBlankChanged) {
+      ed.commit(v.blankInside ? makeInsideBlank(p) : populateInsideSurfaces(p));
+    } else {
+      ed.commit(changeFormat(p, next, { blankInside: v.blankInside }));
+    }
     setFmt(null);
   };
 
   return (
     <>
+      <Section title="Size & printing">
+        <FormatFields value={choice} onChange={applyFormat} />
+      </Section>
+      <Section title="Card name">
+        <input className="input" value={project.name} onChange={(e) => ed.edit((d) => void (d.name = e.target.value), 'name')} />
+      </Section>
       <Section title="Occasion">
         <OccasionGrid
           value={project.occasionId}
@@ -512,12 +546,6 @@ export function CardSetupPanel() {
       </Section>
       <Section title="Greeting style">
         <GreetingStylePicker value={project.greetingStyle} onChange={(s) => ed.commit(changeGreeting(project, s, 0))} />
-      </Section>
-      <Section title="Size & printing">
-        <FormatFields value={choice} onChange={applyFormat} />
-      </Section>
-      <Section title="Card name">
-        <input className="input" value={project.name} onChange={(e) => ed.edit((d) => void (d.name = e.target.value), 'name')} />
       </Section>
     </>
   );

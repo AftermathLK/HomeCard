@@ -32,6 +32,7 @@ import { MiniCard } from '@/components/MiniCard';
 import { UserMenu } from '@/components/UserMenu';
 import { Segmented, Spinner } from '@/components/ui';
 import { api, enc } from '@/lib/api';
+import { useMeasure } from '@/lib/units';
 import { CardSetupPanel } from '@/setup/CardSetup';
 import { useEditor, useProject } from '@/store/editor';
 import { useUi, type StudioTab } from '@/store/ui';
@@ -112,6 +113,7 @@ function TopBar({ project, report }: { project: CardProject; report: GuardianRep
   const saveState = useEditor((s) => s.saveState);
   const saveError = useEditor((s) => s.saveError);
   const ed = useEditor.getState();
+  const { dims } = useMeasure();
   const errors = report?.issues.filter((i) => i.severity === 'error').length ?? 0;
   const warns = report?.issues.filter((i) => i.severity === 'warn').length ?? 0;
 
@@ -143,6 +145,13 @@ function TopBar({ project, report }: { project: CardProject; report: GuardianRep
         title="Rename card"
       />
       <SaveBadge state={saveState} error={saveError} />
+      <button
+        className="chip hidden shrink-0 whitespace-nowrap sm:inline-flex"
+        title="Change card size, fold or printer"
+        onClick={() => ui.set(ui.mode === 'guided' ? { step: 1, view: 'editor' } : { tab: 'card', view: 'editor' })}
+      >
+        {dims(project.format.widthIn, project.format.heightIn)} · {project.format.fold}
+      </button>
       <div className="ml-2 flex items-center">
         <button className="icon-btn" disabled={!canUndo} onClick={() => ed.undo()} title="Undo (Ctrl+Z)">
           <Undo2 size={17} />

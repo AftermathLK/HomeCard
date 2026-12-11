@@ -24,6 +24,13 @@ export function themeForOccasion(occasionId: string, paletteIndex = 0): Theme {
   );
 }
 
+/** Effective theme for a single surface, merging any per-page colour overrides onto the card's theme. */
+export function surfaceTheme(project: Pick<CardProject, 'theme'>, surface?: Pick<Surface, 'colorOverrides'> | null): Theme {
+  const ov = surface?.colorOverrides;
+  if (!ov || !Object.keys(ov).length) return project.theme;
+  return { ...project.theme, colors: { ...project.theme.colors, ...ov } };
+}
+
 export function defaultTemplateFor(surfaceId: SurfaceId, occasionId: string, style: GreetingStyle, fold: CardFormat['fold']): string {
   const occ = getOccasion(occasionId);
   if (surfaceId === 'front') return occ.frontTemplate;
@@ -60,7 +67,53 @@ export interface NewProjectOptions {
   includeBack?: boolean;
   customW?: number;
   customH?: number;
+  /** Folded cards only: leave inside-left and inside-right completely blank white for handwriting. */
+  blankInside?: boolean;
   now?: Date;
+}
+
+/** Returns a surface cleared to a blank white page (no elements, no texture/backdrop). */
+export function blankSurface(s: Surface): Surface {
+  return {
+    ...s,
+    templateId: 'blank',
+    background: { color: '#ffffff', texture: null, textureMode: 'tile', textureScaleIn: 2, textureOpacity: 1, backdrop: null },
+    colorOverrides: { background: '#ffffff' },
+    elements: [],
+  };
+}
+
+/** True when a folded card's inside surfaces are both empty (blank for handwriting). */
+export function isInsideBlank(project: CardProject): boolean {
+  if (project.format.fold !== 'folded') return false;
+  const insides = project.surfaces.filter((s) => s.id === 'inside-left' || s.id === 'inside-right');
+  return insides.length > 0 && insides.every((s) => s.elements.length === 0 && !s.background.texture && !s.background.backdrop);
+}
+
+/** Clears both inside surfaces of a folded card to blank white pages. */
+export function makeInsideBlank(project: CardProject): CardProject {
+  return {
+    ...project,
+    surfaces: project.surfaces.map((s) => (s.id === 'inside-left' || s.id === 'inside-right' ? blankSurface(s) : s)),
+  };
+}
+
+/** Restores default inside templates on a folded card whose inside pages were blanked. */
+export function populateInsideSurfaces(project: CardProject): CardProject {
+  let next: CardProject = {
+    ...project,
+    surfaces: project.surfaces.map((s) => {
+      if (s.id !== 'inside-left' && s.id !== 'inside-right') return s;
+      const tpl = defaultTemplateFor(s.id, project.occasionId, project.greetingStyle, project.format.fold);
+      const { colorOverrides: _ov, ...rest } = s;
+      return { ...rest, templateId: tpl, background: { color: '@background', texture: null, textureMode: 'tile', textureScaleIn: 2, textureOpacity: 1 } };
+    }),
+  };
+  for (const sid of ['inside-left', 'inside-right'] as const) {
+    const s = next.surfaces.find((x) => x.id === sid);
+    if (s) next = { ...next, surfaces: next.surfaces.map((x) => (x.id === sid ? applyTemplate(next, sid, s.templateId) : x)) };
+  }
+  return next;
 }
 
 export function createProject(o: NewProjectOptions): CardProject {
@@ -92,13 +145,17 @@ export function createProject(o: NewProjectOptions): CardProject {
     photos: [],
   };
   for (const s of project.surfaces) {
-    project = { ...project, surfaces: project.surfaces.map((x) => (x.id === s.id ? applyTemplate(project, s.id, s.templateId) : x)) };
+    if (format.fold === 'folded' && o.blankInside && (s.id === 'inside-left' || s.id === 'inside-right')) {
+      project = { ...project, surfaces: project.surfaces.map((x) => (x.id === s.id ? blankSurface(x) : x)) };
+    } else {
+      project = { ...project, surfaces: project.surfaces.map((x) => (x.id === s.id ? applyTemplate(project, s.id, s.templateId) : x)) };
+    }
   }
   return project;
 }
 
 /** Change size/vendor/fold. Surfaces are added/removed and every template is re-laid-out. */
-export function changeFormat(project: CardProject, format: CardFormat): CardProject {
+export function changeFormat(project: CardProject, format: CardFormat, opts?: { blankInside?: boolean }): CardProject {
   const wanted = surfacesFor(format);
   const existing = new Map(project.surfaces.map((s) => [s.id, s]));
   let next: CardProject = {
@@ -107,8 +164,16 @@ export function changeFormat(project: CardProject, format: CardFormat): CardProj
     surfaces: wanted.map((sid) => existing.get(sid) ?? emptySurface(sid, defaultTemplateFor(sid, project.occasionId, project.greetingStyle, format.fold))),
   };
   for (const s of next.surfaces) {
+    const isInside = s.id === 'inside-left' || s.id === 'inside-right';
+    if (format.fold === 'folded' && isInside && (opts?.blankInside === true || (opts?.blankInside === undefined && s.templateId === 'blank'))) {
+      next = { ...next, surfaces: next.surfaces.map((x) => (x.id === s.id ? blankSurface(x) : x)) };
+      continue;
+    }
     const kind = surfaceKind(s.id);
-    const valid = templatesFor(kind).some((t) => t.id === s.templateId) ? s.templateId : defaultTemplateFor(s.id, project.occasionId, project.greetingStyle, format.fold);
+    const valid =
+      s.templateId !== 'blank' && templatesFor(kind).some((t) => t.id === s.templateId)
+        ? s.templateId
+        : defaultTemplateFor(s.id, project.occasionId, project.greetingStyle, format.fold);
     next = { ...next, surfaces: next.surfaces.map((x) => (x.id === s.id ? applyTemplate(next, s.id, valid) : x)) };
   }
   return next;
@@ -125,6 +190,7 @@ export function changeOccasion(project: CardProject, occasionId: string, style?:
     theme: themeForOccasion(occ.id),
   };
   for (const s of next.surfaces) {
+    if (s.templateId === 'blank') continue;
     const tpl = s.id === 'front' ? occ.frontTemplate : s.templateId;
     next = { ...next, surfaces: next.surfaces.map((x) => (x.id === s.id ? applyTemplate(next, s.id, tpl, { resetText: true }) : x)) };
   }
@@ -135,6 +201,7 @@ export function changeOccasion(project: CardProject, occasionId: string, style?:
 export function changeGreeting(project: CardProject, style: GreetingStyle, variant = 0): CardProject {
   let next: CardProject = { ...project, greetingStyle: style };
   for (const s of next.surfaces) {
+    if (s.templateId === 'blank') continue;
     next = { ...next, surfaces: next.surfaces.map((x) => (x.id === s.id ? applyTemplate(next, s.id, s.templateId, { resetText: true, greetingVariant: variant }) : x)) };
   }
   return next;
