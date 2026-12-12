@@ -2,7 +2,7 @@
   "$schema": "../style-pack.schema.json",
   "id": "new-year-parties",
   "name": "New Year & Parties",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": "HomeCard contributors",
   "license": "CC0-1.0",
   "description": "Black-tie countdowns, sparklers, confetti and velvet-and-champagne glamour.",
@@ -431,5 +431,31 @@
     "templates/modern-minimal-year-editorial.json",
     "templates/emerald-soiree-arch.json",
     "templates/velvet-champagne-arch.json"
+  ],
+  "foils": [
+    {
+      "id": "midnight-gold",
+      "name": "Midnight gold",
+      "stops": [
+        "#8a661a",
+        "#f2d97e",
+        "#bd8f2a",
+        "#fff1bd",
+        "#755512"
+      ],
+      "angle": 135
+    },
+    {
+      "id": "platinum-sparkle",
+      "name": "Platinum sparkle",
+      "stops": [
+        "#707680",
+        "#e3e7ed",
+        "#959ca6",
+        "#ffffff",
+        "#606670"
+      ],
+      "angle": 130
+    }
   ]
 }

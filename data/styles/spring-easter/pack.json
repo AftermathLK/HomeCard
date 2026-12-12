@@ -2,7 +2,7 @@
   "$schema": "../style-pack.schema.json",
   "id": "spring-easter",
   "name": "Spring & Easter",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": "HomeCard contributors",
   "license": "CC0-1.0",
   "description": "Pastel meadows, cherry blossom, cottage gardens, lavender fields and lucky clovers.",
@@ -498,5 +498,31 @@
     "templates/french-provence-back-note.json",
     "templates/st-patricks-clover-framed.json",
     "templates/st-patricks-clover-back-note.json"
+  ],
+  "foils": [
+    {
+      "id": "spring-gold",
+      "name": "Spring gold",
+      "stops": [
+        "#9e8234",
+        "#f5e198",
+        "#c7a94c",
+        "#fcf2c7",
+        "#8a7028"
+      ],
+      "angle": 130
+    },
+    {
+      "id": "meadow-sage",
+      "name": "Sage shimmer",
+      "stops": [
+        "#4c6e58",
+        "#a8cfb6",
+        "#6b947a",
+        "#d7f0e0",
+        "#3d5c48"
+      ],
+      "angle": 135
+    }
   ]
 }

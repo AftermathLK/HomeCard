@@ -1,0 +1,218 @@
+{
+  "id": "cozy-full-bleed",
+  "name": "Snowy Full-Bleed",
+  "description": "Edge-to-edge photo with a cabin wreath badge and bold greeting.",
+  "kinds": [
+    "front"
+  ],
+  "category": "full-bleed",
+  "layouts": {
+    "portrait": [
+      {
+        "type": "photo",
+        "slot": 0,
+        "rect": [
+          0,
+          0,
+          1,
+          1
+        ],
+        "bleed": true
+      },
+      {
+        "type": "scrim",
+        "direction": "to-top",
+        "color": "@scrim",
+        "strength": 0.62,
+        "extent": 0.2,
+        "rect": [
+          0,
+          0.56,
+          1,
+          0.44
+        ],
+        "bleed": true
+      },
+      {
+        "type": "ornament",
+        "asset": "pack:cozy-christmas/ornaments/cabin-wreath.svg",
+        "rect": [
+          0.43,
+          0.62,
+          0.14,
+          0.1
+        ],
+        "color": "@onPhoto",
+        "color2": "@accent"
+      },
+      {
+        "type": "text",
+        "role": "headline",
+        "color": "@onPhoto",
+        "shadow": true,
+        "rect": [
+          0.08,
+          0.73,
+          0.84,
+          0.12
+        ]
+      },
+      {
+        "type": "text",
+        "role": "names",
+        "color": "@onPhoto",
+        "rect": [
+          0.12,
+          0.86,
+          0.76,
+          0.045
+        ]
+      },
+      {
+        "type": "text",
+        "role": "year",
+        "color": "@onPhoto",
+        "rect": [
+          0.32,
+          0.905,
+          0.36,
+          0.035
+        ]
+      }
+    ],
+    "landscape": [
+      {
+        "type": "photo",
+        "slot": 0,
+        "rect": [
+          0,
+          0,
+          1,
+          1
+        ],
+        "bleed": true
+      },
+      {
+        "type": "scrim",
+        "direction": "to-top",
+        "color": "@scrim",
+        "strength": 0.62,
+        "extent": 0.2,
+        "rect": [
+          0,
+          0.55,
+          1,
+          0.45
+        ],
+        "bleed": true
+      },
+      {
+        "type": "text",
+        "role": "headline",
+        "color": "@onPhoto",
+        "shadow": true,
+        "rect": [
+          0.08,
+          0.67,
+          0.84,
+          0.14
+        ]
+      },
+      {
+        "type": "text",
+        "role": "names",
+        "color": "@onPhoto",
+        "rect": [
+          0.12,
+          0.82,
+          0.76,
+          0.055
+        ]
+      },
+      {
+        "type": "text",
+        "role": "year",
+        "color": "@onPhoto",
+        "rect": [
+          0.32,
+          0.88,
+          0.36,
+          0.045
+        ]
+      }
+    ],
+    "square": [
+      {
+        "type": "photo",
+        "slot": 0,
+        "rect": [
+          0,
+          0,
+          1,
+          1
+        ],
+        "bleed": true
+      },
+      {
+        "type": "scrim",
+        "direction": "to-top",
+        "color": "@scrim",
+        "strength": 0.62,
+        "extent": 0.2,
+        "rect": [
+          0,
+          0.56,
+          1,
+          0.44
+        ],
+        "bleed": true
+      },
+      {
+        "type": "ornament",
+        "asset": "pack:cozy-christmas/ornaments/cabin-wreath.svg",
+        "rect": [
+          0.44,
+          0.61,
+          0.12,
+          0.11
+        ],
+        "color": "@onPhoto",
+        "color2": "@accent"
+      },
+      {
+        "type": "text",
+        "role": "headline",
+        "color": "@onPhoto",
+        "shadow": true,
+        "rect": [
+          0.08,
+          0.73,
+          0.84,
+          0.12
+        ]
+      },
+      {
+        "type": "text",
+        "role": "names",
+        "color": "@onPhoto",
+        "rect": [
+          0.12,
+          0.855,
+          0.76,
+          0.045
+        ]
+      },
+      {
+        "type": "text",
+        "role": "year",
+        "color": "@onPhoto",
+        "rect": [
+          0.32,
+          0.9,
+          0.36,
+          0.04
+        ]
+      }
+    ]
+  }
+}

@@ -2,7 +2,7 @@
   "$schema": "../style-pack.schema.json",
   "id": "autumn-harvest",
   "name": "Autumn & Thanksgiving",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": "HomeCard contributors",
   "license": "CC0-1.0",
   "description": "Maple leaves, orchards, harvest tables, pumpkins, sunflowers and warm woodgrain.",
@@ -632,5 +632,31 @@
     "templates/cozy-acorn-trio.json",
     "templates/cozy-doorstep-framed.json",
     "templates/sunflower-field-framed.json"
+  ],
+  "foils": [
+    {
+      "id": "harvest-copper",
+      "name": "Harvest copper",
+      "stops": [
+        "#783c18",
+        "#e89d68",
+        "#a85a2a",
+        "#f7c8a1",
+        "#632f10"
+      ],
+      "angle": 130
+    },
+    {
+      "id": "autumn-bronze",
+      "name": "Autumn bronze",
+      "stops": [
+        "#5c4224",
+        "#c9a374",
+        "#85623a",
+        "#e3c79f",
+        "#4a341a"
+      ],
+      "angle": 135
+    }
   ]
 }

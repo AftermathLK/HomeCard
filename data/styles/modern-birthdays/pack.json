@@ -1,0 +1,196 @@
+{
+  "$schema": "../style-pack.schema.json",
+  "id": "modern-birthdays",
+  "name": "Modern Birthdays",
+  "version": "1.0.0",
+  "author": "HomeCard contributors",
+  "license": "CC0-1.0",
+  "description": "Vibrant party confetti, balloons, celebratory foils and modern photo birthday layouts.",
+  "occasions": [
+    "birthday",
+    "first-birthday"
+  ],
+  "palettes": [
+    {
+      "id": "confetti-pop",
+      "name": "Confetti Pop",
+      "colors": {
+        "background": "#fffaf4",
+        "text": "#242038",
+        "accent": "#d63e64",
+        "accent2": "#e39624"
+      }
+    },
+    {
+      "id": "midnight-toast",
+      "name": "Midnight Toast",
+      "colors": {
+        "background": "#191826",
+        "text": "#faf3e6",
+        "accent": "#e0b84f",
+        "accent2": "#d96c8a"
+      }
+    },
+    {
+      "id": "berry-sorbet",
+      "name": "Berry Sorbet",
+      "colors": {
+        "background": "#fdf4f7",
+        "text": "#351b2c",
+        "accent": "#b83268",
+        "accent2": "#467c8c"
+      }
+    },
+    {
+      "id": "sunny-citrus",
+      "name": "Sunny Citrus",
+      "colors": {
+        "background": "#fcf9ef",
+        "text": "#22302c",
+        "accent": "#c95e28",
+        "accent2": "#3c7a6b"
+      }
+    }
+  ],
+  "backgrounds": [
+    {
+      "id": "party-streamers",
+      "name": "Party streamers",
+      "file": "textures/party-streamers.svg",
+      "mode": "tile",
+      "tileSizeIn": 2,
+      "kind": "overlay",
+      "tone": "light"
+    },
+    {
+      "id": "polka-pop",
+      "name": "Polka pop",
+      "file": "textures/polka-pop.svg",
+      "mode": "tile",
+      "tileSizeIn": 2,
+      "kind": "overlay",
+      "tone": "light"
+    },
+    {
+      "id": "sparkle-confetti",
+      "name": "Sparkle confetti",
+      "file": "textures/sparkle-confetti.svg",
+      "mode": "tile",
+      "tileSizeIn": 2,
+      "kind": "overlay",
+      "tone": "light"
+    }
+  ],
+  "foils": [
+    {
+      "id": "confetti-gold",
+      "name": "Confetti gold",
+      "stops": [
+        "#916b1d",
+        "#f5dd84",
+        "#c2922c",
+        "#fff2bd",
+        "#7d5b16"
+      ],
+      "angle": 125
+    },
+    {
+      "id": "berry-rose",
+      "name": "Berry rose",
+      "stops": [
+        "#7d2647",
+        "#f08db2",
+        "#b33f6b",
+        "#ffc4da",
+        "#691d3a"
+      ],
+      "angle": 135
+    }
+  ],
+  "ornaments": [
+    {
+      "id": "party-divider",
+      "name": "Party divider",
+      "file": "ornaments/party-divider.svg",
+      "kind": "divider",
+      "tags": [
+        "birthday",
+        "party",
+        "divider"
+      ]
+    },
+    {
+      "id": "burst-corner",
+      "name": "Burst corner",
+      "file": "ornaments/burst-corner.svg",
+      "kind": "corner",
+      "tags": [
+        "birthday",
+        "star",
+        "corner"
+      ]
+    },
+    {
+      "id": "cake-badge",
+      "name": "Cake badge",
+      "file": "ornaments/cake-badge.svg",
+      "kind": "ornament",
+      "tags": [
+        "birthday",
+        "cake",
+        "celebration"
+      ]
+    }
+  ],
+  "templates": [
+    "templates/birthday-arch-hero.json",
+    "templates/birthday-duo-collage.json",
+    "templates/birthday-note.json"
+  ],
+  "fontPairings": [
+    {
+      "id": "party-display",
+      "name": "Party display",
+      "mood": "Bold & joyful",
+      "display": {
+        "family": "Abril Fatface",
+        "weight": 400,
+        "style": "normal"
+      },
+      "body": {
+        "family": "Nunito",
+        "weight": 400,
+        "style": "normal"
+      },
+      "accent": {
+        "family": "Montserrat",
+        "weight": 600,
+        "style": "normal",
+        "transform": "uppercase",
+        "letterSpacing": 0.14
+      }
+    },
+    {
+      "id": "playful-script",
+      "name": "Playful script",
+      "mood": "Warm & cheerful",
+      "display": {
+        "family": "Dancing Script",
+        "weight": 700,
+        "style": "normal"
+      },
+      "body": {
+        "family": "Work Sans",
+        "weight": 400,
+        "style": "normal"
+      },
+      "accent": {
+        "family": "Josefin Sans",
+        "weight": 600,
+        "style": "normal",
+        "transform": "uppercase",
+        "letterSpacing": 0.14
+      }
+    }
+  ]
+}

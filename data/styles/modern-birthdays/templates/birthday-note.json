@@ -1,0 +1,68 @@
+{
+  "id": "birthday-note",
+  "name": "Birthday Note",
+  "description": "A clean celebratory message layout for backs and insides.",
+  "kinds": [
+    "back",
+    "inside"
+  ],
+  "category": "letter",
+  "layouts": {
+    "any": [
+      {
+        "type": "ornament",
+        "asset": "pack:modern-birthdays/ornaments/cake-badge.svg",
+        "rect": [
+          0.43,
+          0.08,
+          0.14,
+          0.11
+        ],
+        "color": "@accent",
+        "color2": "@accent2"
+      },
+      {
+        "type": "text",
+        "role": "body",
+        "rect": [
+          0.12,
+          0.24,
+          0.76,
+          0.44
+        ]
+      },
+      {
+        "type": "ornament",
+        "asset": "pack:modern-birthdays/ornaments/party-divider.svg",
+        "rect": [
+          0.28,
+          0.71,
+          0.44,
+          0.04
+        ],
+        "color": "@accent",
+        "color2": "@accent2"
+      },
+      {
+        "type": "text",
+        "role": "names",
+        "rect": [
+          0.14,
+          0.78,
+          0.72,
+          0.06
+        ]
+      },
+      {
+        "type": "text",
+        "role": "small",
+        "rect": [
+          0.16,
+          0.86,
+          0.68,
+          0.05
+        ]
+      }
+    ]
+  }
+}

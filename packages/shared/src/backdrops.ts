@@ -108,6 +108,78 @@ export const BACKDROPS: BackdropDef[] = [
     controls: ['density', 'scale', 'opacity'],
     tags: ['holiday', 'warm', 'night'],
   },
+  {
+    kind: 'confetti',
+    name: 'Party confetti',
+    description: 'Playful confetti slips and dots tossed across the page.',
+    defaults: { density: 0.5, scale: 1, opacity: 0.85, colors: { primary: '@accent', secondary: '@accent2', tertiary: '@surface' } },
+    controls: ['density', 'scale', 'opacity'],
+    tags: ['birthday', 'new year', 'party', 'graduation'],
+  },
+  {
+    kind: 'burst',
+    name: 'Firework burst',
+    description: 'Celebratory starbursts radiating across the background.',
+    defaults: { density: 0.45, scale: 1, opacity: 0.7, colors: { primary: '@accent', secondary: '@accent2', tertiary: '#ffffff' } },
+    controls: ['density', 'scale', 'opacity'],
+    tags: ['new year', 'july 4', 'birthday', 'celebration'],
+  },
+  {
+    kind: 'hearts',
+    name: 'Scattered hearts',
+    description: 'Crisp little hearts drifting softly across the card.',
+    defaults: { density: 0.45, scale: 1, opacity: 0.6, colors: { primary: '@accent', secondary: '@accent2' } },
+    controls: ['density', 'scale', 'opacity'],
+    tags: ['valentines', 'wedding', 'mothers day', 'love'],
+  },
+  {
+    kind: 'leaves',
+    name: 'Autumn leaves',
+    description: 'Botanical leaves with fine veins drifting on a breeze.',
+    defaults: { density: 0.45, scale: 1, opacity: 0.55, colors: { primary: '@accent', secondary: '@accent2' } },
+    controls: ['density', 'scale', 'opacity'],
+    tags: ['thanksgiving', 'autumn', 'halloween', 'fall'],
+  },
+  {
+    kind: 'polka',
+    name: 'Polka dots',
+    description: 'A tidy staggered grid of crisp polka dots.',
+    defaults: { density: 0.5, scale: 1, opacity: 0.4, colors: { primary: '@accent', secondary: '@accent2' } },
+    controls: ['density', 'scale', 'opacity'],
+    tags: ['birthday', 'baby', 'easter', 'everyday'],
+  },
+  {
+    kind: 'gingham',
+    name: 'Gingham check',
+    description: 'Classic woven picnic check in soft overlapping bands.',
+    defaults: { density: 0.5, scale: 1, opacity: 0.4, colors: { primary: '@accent', secondary: '@accent2' } },
+    controls: ['density', 'scale', 'opacity'],
+    tags: ['spring', 'easter', 'baby', 'summer', 'mothers day'],
+  },
+  {
+    kind: 'stripes',
+    name: 'Classic stripes',
+    description: 'Crisp diagonal bands and fine pinstripes.',
+    defaults: { density: 0.5, scale: 1, opacity: 0.35, colors: { primary: '@accent', secondary: '@accent2' } },
+    controls: ['density', 'scale', 'opacity'],
+    tags: ['fathers day', 'birthday', 'graduation', 'everyday'],
+  },
+  {
+    kind: 'botanical-frame',
+    name: 'Botanical border',
+    description: 'A fine hairline frame accented with leafy sprigs.',
+    defaults: { density: 0.5, scale: 1, opacity: 0.9, colors: { primary: '@accent', secondary: '@accent2' } },
+    controls: ['density', 'scale', 'opacity'],
+    tags: ['wedding', 'mothers day', 'spring', 'thank you', 'christmas'],
+  },
+  {
+    kind: 'herringbone',
+    name: 'Herringbone weave',
+    description: 'Tailored chevron lines with a subtle woven texture.',
+    defaults: { density: 0.5, scale: 1, opacity: 0.3, colors: { primary: '@textMuted', secondary: '@accent' } },
+    controls: ['density', 'scale', 'opacity'],
+    tags: ['fathers day', 'new home', 'thank you', 'winter', 'classic'],
+  },
 ];
 
 const KINDS = new Set(BACKDROPS.map((b) => b.kind));
@@ -548,6 +620,236 @@ function radialGlow(x: Ctx) {
   return `${defs}<rect width="${f(W)}" height="${f(H)}" fill="url(#${g1})"/><rect width="${f(W)}" height="${f(H)}" fill="url(#${g2})"/>${bokeh}`;
 }
 
+function confetti(x: Ctx) {
+  const { r, W, H, spec } = x;
+  const n = Math.round(45 + spec.density * 140);
+  const paths = ['', '', ''];
+  for (let i = 0; i < n; i++) {
+    const cx = r() * W;
+    const cy = r() * H;
+    const bucket = i % 3;
+    const sz = (2.2 + r() * 3.8) * spec.scale;
+    if (r() < 0.35) {
+      paths[bucket] += circlePath(cx, cy, sz * 0.42);
+    } else {
+      const a = r() * Math.PI * 2;
+      const hw = sz * 0.72;
+      const hh = sz * 0.32;
+      const ca = Math.cos(a), sa = Math.sin(a);
+      const p1x = cx - hw * ca + hh * sa, p1y = cy - hw * sa - hh * ca;
+      const p2x = cx + hw * ca + hh * sa, p2y = cy + hw * sa - hh * ca;
+      const p3x = cx + hw * ca - hh * sa, p3y = cy + hw * sa + hh * ca;
+      const p4x = cx - hw * ca - hh * sa, p4y = cy - hw * sa + hh * ca;
+      paths[bucket] += `M${f(p1x)} ${f(p1y)}L${f(p2x)} ${f(p2y)}L${f(p3x)} ${f(p3y)}L${f(p4x)} ${f(p4y)}Z`;
+    }
+  }
+  return (
+    `<path fill="${x.c1}" fill-opacity="0.85" d="${paths[0]}"/>` +
+    `<path fill="${x.c2}" fill-opacity="0.82" d="${paths[1]}"/>` +
+    `<path fill="${x.c3}" fill-opacity="0.72" d="${paths[2]}"/>`
+  );
+}
+
+function burst(x: Ctx) {
+  const { r, W, H, spec } = x;
+  const centers = Math.round(3 + spec.density * 5);
+  let rays1 = '', rays2 = '', dots = '';
+  for (let b = 0; b < centers; b++) {
+    const cx = (0.12 + r() * 0.76) * W;
+    const cy = (0.1 + r() * 0.65) * H;
+    const radius = (28 + r() * 44) * spec.scale;
+    const spokes = Math.round(12 + spec.density * 14);
+    const phase = r() * Math.PI;
+    for (let k = 0; k < spokes; k++) {
+      const a = phase + (k / spokes) * Math.PI * 2;
+      const inner = radius * (k % 2 === 0 ? 0.22 : 0.38);
+      const outer = radius * (k % 2 === 0 ? 1 : 0.72);
+      const seg = `M${f(cx + Math.cos(a) * inner)} ${f(cy + Math.sin(a) * inner)}L${f(cx + Math.cos(a) * outer)} ${f(cy + Math.sin(a) * outer)}`;
+      if (k % 2 === 0) {
+        rays1 += seg;
+        dots += circlePath(cx + Math.cos(a) * (outer + 2.2 * spec.scale), cy + Math.sin(a) * (outer + 2.2 * spec.scale), 1.2 * spec.scale);
+      } else {
+        rays2 += seg;
+      }
+    }
+  }
+  const sw = 0.85 * spec.scale;
+  return (
+    `<path fill="none" stroke="${x.c1}" stroke-width="${f(sw)}" stroke-linecap="round" stroke-opacity="0.85" d="${rays1}"/>` +
+    `<path fill="none" stroke="${x.c2}" stroke-width="${f(sw * 0.75)}" stroke-linecap="round" stroke-opacity="0.7" d="${rays2}"/>` +
+    `<path fill="${x.c3}" fill-opacity="0.9" d="${dots}"/>`
+  );
+}
+
+function heartPath(cx: number, cy: number, s: number, angle: number): string {
+  const ca = Math.cos(angle), sa = Math.sin(angle);
+  const pt = (ux: number, uy: number) => `${f(cx + (ux * ca - uy * sa) * s)} ${f(cy + (ux * sa + uy * ca) * s)}`;
+  return (
+    `M${pt(0, 0.85)}` +
+    `C${pt(-0.95, 0.2)} ${pt(-1.05, -0.65)} ${pt(-0.48, -0.78)}` +
+    `C${pt(-0.18, -0.84)} ${pt(0, -0.58)} ${pt(0, -0.35)}` +
+    `C${pt(0, -0.58)} ${pt(0.18, -0.84)} ${pt(0.48, -0.78)}` +
+    `C${pt(1.05, -0.65)} ${pt(0.95, 0.2)} ${pt(0, 0.85)}Z`
+  );
+}
+
+function hearts(x: Ctx) {
+  const { r, W, H, spec } = x;
+  const n = Math.round(22 + spec.density * 72);
+  let d1 = '', d2 = '';
+  for (let i = 0; i < n; i++) {
+    const cx = r() * W;
+    const cy = r() * H;
+    const sz = (3.5 + r() * 6.5) * spec.scale;
+    const ang = (r() - 0.5) * 0.7;
+    if (i % 2 === 0) d1 += heartPath(cx, cy, sz, ang);
+    else d2 += heartPath(cx, cy, sz * 0.85, ang);
+  }
+  return `<path fill="${x.c1}" fill-opacity="0.75" d="${d1}"/><path fill="${x.c2}" fill-opacity="0.6" d="${d2}"/>`;
+}
+
+function leafPath(cx: number, cy: number, s: number, angle: number): { blade: string; vein: string } {
+  const ca = Math.cos(angle), sa = Math.sin(angle);
+  const pt = (ux: number, uy: number) => `${f(cx + (ux * ca - uy * sa) * s)} ${f(cy + (ux * sa + uy * ca) * s)}`;
+  const blade = `M${pt(0, -1)}Q${pt(0.75, -0.15)} ${pt(0, 1)}Q${pt(-0.75, -0.15)} ${pt(0, -1)}Z`;
+  const vein = `M${pt(0, -0.82)}L${pt(0, 1.25)}`;
+  return { blade, vein };
+}
+
+function leaves(x: Ctx) {
+  const { r, W, H, spec } = x;
+  const n = Math.round(20 + spec.density * 64);
+  let b1 = '', b2 = '', veins = '';
+  for (let i = 0; i < n; i++) {
+    const cx = r() * W;
+    const cy = r() * H;
+    const sz = (5.5 + r() * 8.5) * spec.scale;
+    const ang = r() * Math.PI * 2;
+    const lp = leafPath(cx, cy, sz, ang);
+    if (i % 2 === 0) b1 += lp.blade;
+    else b2 += lp.blade;
+    veins += lp.vein;
+  }
+  return (
+    `<path fill="${x.c1}" fill-opacity="0.72" d="${b1}"/>` +
+    `<path fill="${x.c2}" fill-opacity="0.65" d="${b2}"/>` +
+    `<path fill="none" stroke="${x.c1}" stroke-width="${f(0.55 * spec.scale)}" stroke-opacity="0.5" d="${veins}"/>`
+  );
+}
+
+function polka(x: Ctx) {
+  const { r, W, H, spec } = x;
+  const step = Math.max(12, (34 - spec.density * 18) * spec.scale);
+  const rad = Math.max(1.5, step * 0.16);
+  const phaseX = r() * step;
+  const phaseY = r() * step * 0.86;
+  let d1 = '', d2 = '';
+  let row = 0;
+  for (let y = phaseY - step; y < H + step; y += step * 0.86) {
+    const offset = phaseX + (row % 2 === 1 ? step * 0.5 : 0);
+    let col = 0;
+    for (let xx = offset - step; xx < W + step; xx += step) {
+      if ((row + col) % 2 === 0) d1 += circlePath(xx, y, rad);
+      else d2 += circlePath(xx, y, rad * 0.82);
+      col++;
+    }
+    row++;
+  }
+  return `<path fill="${x.c1}" fill-opacity="0.72" d="${d1}"/><path fill="${x.c2}" fill-opacity="0.58" d="${d2}"/>`;
+}
+
+function gingham(x: Ctx) {
+  const { r, W, H, spec } = x;
+  const band = Math.max(10, (32 - spec.density * 16) * spec.scale);
+  const step = band * 2;
+  const ox = r() * step;
+  const oy = r() * step;
+  let v = '', h = '';
+  for (let xx = ox - step; xx < W + step; xx += step) v += `M${f(xx)} 0h${f(band)}V${f(H)}h${f(-band)}Z`;
+  for (let yy = oy - step; yy < H + step; yy += step) h += `M0 ${f(yy)}H${f(W)}v${f(band)}H0Z`;
+  return `<path fill="${x.c1}" fill-opacity="0.32" d="${v}"/><path fill="${x.c2}" fill-opacity="0.32" d="${h}"/>`;
+}
+
+function stripes(x: Ctx) {
+  const { r, W, H, spec } = x;
+  const step = Math.max(12, (36 - spec.density * 18) * spec.scale);
+  const bw = step * 0.34;
+  const pw = step * 0.06;
+  const phase = r() * step;
+  const diag = W + H;
+  let wide = '', pin = '';
+  for (let s = -H - step + phase; s < diag + step; s += step) {
+    wide += `M${f(s)} 0L${f(s + bw)} 0L${f(s + bw - H)} ${f(H)}L${f(s - H)} ${f(H)}Z`;
+    const ps = s + step * 0.58;
+    pin += `M${f(ps)} 0L${f(ps + pw)} 0L${f(ps + pw - H)} ${f(H)}L${f(ps - H)} ${f(H)}Z`;
+  }
+  return `<path fill="${x.c1}" fill-opacity="0.36" d="${wide}"/><path fill="${x.c2}" fill-opacity="0.45" d="${pin}"/>`;
+}
+
+function botanicalFrame(x: Ctx) {
+  const { r, tx, ty, tw, th, spec } = x;
+  const inset = (16 + (1 - spec.density) * 10) * spec.scale;
+  const L = tx + inset, T = ty + inset, R = tx + tw - inset, B = ty + th - inset;
+  const gap = 3.2 * spec.scale;
+  const frame =
+    `M${f(L)} ${f(T)}H${f(R)}V${f(B)}H${f(L)}Z` +
+    `M${f(L + gap)} ${f(T + gap)}H${f(R - gap)}V${f(B - gap)}H${f(L + gap)}Z`;
+
+  let l1 = '', l2 = '';
+  const ls = 4.6 * spec.scale;
+  const step = Math.max(18, (36 - spec.density * 16) * spec.scale);
+  const corners: Array<[number, number, number]> = [
+    [L, T, Math.PI * 0.25],
+    [R, T, Math.PI * 0.75],
+    [R, B, -Math.PI * 0.75],
+    [L, B, -Math.PI * 0.25],
+  ];
+  for (const [cx, cy, baseA] of corners) {
+    const j = (r() - 0.5) * 0.14;
+    l1 += leafPath(cx + Math.cos(baseA + j) * ls * 0.9, cy + Math.sin(baseA + j) * ls * 0.9, ls * 1.15, baseA + j).blade;
+    l2 += leafPath(cx + Math.cos(baseA + 0.55 + j) * ls * 1.1, cy + Math.sin(baseA + 0.55 + j) * ls * 1.1, ls * 0.85, baseA + 0.55 + j).blade;
+    l2 += leafPath(cx + Math.cos(baseA - 0.55 + j) * ls * 1.1, cy + Math.sin(baseA - 0.55 + j) * ls * 1.1, ls * 0.85, baseA - 0.55 + j).blade;
+  }
+  for (let xx = L + step * (0.7 + r() * 0.4); xx < R - step * 0.6; xx += step) {
+    const j = (r() - 0.5) * 0.16;
+    l1 += leafPath(xx, T, ls * 0.75, Math.PI * 0.2 + j).blade;
+    l2 += leafPath(xx + ls * 0.9, T, ls * 0.65, -Math.PI * 0.2 + j).blade;
+    l1 += leafPath(xx, B, ls * 0.75, -Math.PI * 0.2 + j).blade;
+    l2 += leafPath(xx + ls * 0.9, B, ls * 0.65, Math.PI * 0.2 + j).blade;
+  }
+  return (
+    `<path fill="none" stroke="${x.c1}" stroke-width="${f(0.75 * spec.scale)}" stroke-opacity="0.8" d="${frame}"/>` +
+    `<path fill="${x.c1}" fill-opacity="0.88" d="${l1}"/>` +
+    `<path fill="${x.c2}" fill-opacity="0.78" d="${l2}"/>`
+  );
+}
+
+function herringbone(x: Ctx) {
+  const { r, W, H, spec } = x;
+  const colW = Math.max(12, (28 - spec.density * 12) * spec.scale);
+  const rowH = colW * 0.55;
+  const ox = r() * colW * 2;
+  const oy = r() * rowH;
+  let d1 = '', d2 = '';
+  let ci = 0;
+  for (let xx = -colW * 2 + ox; xx < W + colW * 2; xx += colW) {
+    const up = ci % 2 === 0;
+    for (let yy = -rowH * 2 + oy; yy < H + rowH * 2; yy += rowH) {
+      const seg = up
+        ? `M${f(xx)} ${f(yy + rowH)}L${f(xx + colW)} ${f(yy)}`
+        : `M${f(xx)} ${f(yy)}L${f(xx + colW)} ${f(yy + rowH)}`;
+      if (up) d1 += seg;
+      else d2 += seg;
+    }
+    ci++;
+  }
+  const sw = 0.7 * spec.scale;
+  return (
+    `<path fill="none" stroke="${x.c1}" stroke-width="${f(sw)}" stroke-opacity="0.7" d="${d1}"/>` +
+    `<path fill="none" stroke="${x.c2}" stroke-width="${f(sw)}" stroke-opacity="0.55" d="${d2}"/>`
+  );
+}
+
 const GENERATORS: Record<BackdropKind, (x: Ctx) => string> = {
   cardstock,
   linen,
@@ -558,6 +860,15 @@ const GENERATORS: Record<BackdropKind, (x: Ctx) => string> = {
   'deco-border': decoBorder,
   'scallop-frame': scallopFrame,
   'radial-glow': radialGlow,
+  confetti,
+  burst,
+  hearts,
+  leaves,
+  polka,
+  gingham,
+  stripes,
+  'botanical-frame': botanicalFrame,
+  herringbone,
 };
 
 /**

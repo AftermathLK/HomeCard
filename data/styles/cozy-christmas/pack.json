@@ -1,0 +1,196 @@
+{
+  "$schema": "../style-pack.schema.json",
+  "id": "cozy-christmas",
+  "name": "Cozy Christmas",
+  "version": "1.0.0",
+  "author": "HomeCard contributors",
+  "license": "CC0-1.0",
+  "description": "Warm cabin tartans, evergreen sprigs, holly corners and fireside holiday palettes.",
+  "occasions": [
+    "christmas",
+    "holiday"
+  ],
+  "palettes": [
+    {
+      "id": "pine-cranberry",
+      "name": "Pine & Cranberry",
+      "colors": {
+        "background": "#fbf7ef",
+        "text": "#1f2e24",
+        "accent": "#9e2a2b",
+        "accent2": "#2d5a3d"
+      }
+    },
+    {
+      "id": "evergreen-night",
+      "name": "Evergreen Night",
+      "colors": {
+        "background": "#182820",
+        "text": "#f6f0e4",
+        "accent": "#d8b25c",
+        "accent2": "#b84a48"
+      }
+    },
+    {
+      "id": "fireside-cream",
+      "name": "Fireside Cream",
+      "colors": {
+        "background": "#f5ede0",
+        "text": "#36241c",
+        "accent": "#8c2f27",
+        "accent2": "#b38a3e"
+      }
+    },
+    {
+      "id": "snowy-birch",
+      "name": "Snowy Birch",
+      "colors": {
+        "background": "#f4f6f8",
+        "text": "#1d2d3a",
+        "accent": "#2f6249",
+        "accent2": "#b08b46"
+      }
+    }
+  ],
+  "backgrounds": [
+    {
+      "id": "cabin-tartan",
+      "name": "Cabin tartan",
+      "file": "textures/cabin-tartan.svg",
+      "mode": "tile",
+      "tileSizeIn": 2,
+      "kind": "overlay",
+      "tone": "light"
+    },
+    {
+      "id": "pine-needles",
+      "name": "Pine sprigs",
+      "file": "textures/pine-needles.svg",
+      "mode": "tile",
+      "tileSizeIn": 2,
+      "kind": "overlay",
+      "tone": "light"
+    },
+    {
+      "id": "soft-snow",
+      "name": "Soft snowfall",
+      "file": "textures/soft-snow.svg",
+      "mode": "tile",
+      "tileSizeIn": 2,
+      "kind": "overlay",
+      "tone": "light"
+    }
+  ],
+  "foils": [
+    {
+      "id": "cabin-gold",
+      "name": "Cabin gold",
+      "stops": [
+        "#825e18",
+        "#f0d780",
+        "#b58626",
+        "#faf0be",
+        "#705012"
+      ],
+      "angle": 130
+    },
+    {
+      "id": "cranberry-shimmer",
+      "name": "Cranberry shimmer",
+      "stops": [
+        "#6b141c",
+        "#df5a67",
+        "#9c222d",
+        "#f79aa3",
+        "#570e15"
+      ],
+      "angle": 135
+    }
+  ],
+  "ornaments": [
+    {
+      "id": "evergreen-divider",
+      "name": "Evergreen divider",
+      "file": "ornaments/evergreen-divider.svg",
+      "kind": "divider",
+      "tags": [
+        "christmas",
+        "pine",
+        "divider"
+      ]
+    },
+    {
+      "id": "holly-corner",
+      "name": "Holly corner",
+      "file": "ornaments/holly-corner.svg",
+      "kind": "corner",
+      "tags": [
+        "christmas",
+        "holly",
+        "corner"
+      ]
+    },
+    {
+      "id": "cabin-wreath",
+      "name": "Cabin wreath",
+      "file": "ornaments/cabin-wreath.svg",
+      "kind": "ornament",
+      "tags": [
+        "christmas",
+        "wreath",
+        "holiday"
+      ]
+    }
+  ],
+  "templates": [
+    "templates/cozy-framed-hero.json",
+    "templates/cozy-full-bleed.json",
+    "templates/cozy-letter.json"
+  ],
+  "fontPairings": [
+    {
+      "id": "fireside-serif",
+      "name": "Fireside serif",
+      "mood": "Warm & traditional",
+      "display": {
+        "family": "Playfair Display",
+        "weight": 700,
+        "style": "italic"
+      },
+      "body": {
+        "family": "Lora",
+        "weight": 400,
+        "style": "normal"
+      },
+      "accent": {
+        "family": "Josefin Sans",
+        "weight": 600,
+        "style": "normal",
+        "transform": "uppercase",
+        "letterSpacing": 0.16
+      }
+    },
+    {
+      "id": "evergreen-script",
+      "name": "Evergreen script",
+      "mood": "Festive & classic",
+      "display": {
+        "family": "Great Vibes",
+        "weight": 400,
+        "style": "normal"
+      },
+      "body": {
+        "family": "EB Garamond",
+        "weight": 400,
+        "style": "normal"
+      },
+      "accent": {
+        "family": "Montserrat",
+        "weight": 600,
+        "style": "normal",
+        "transform": "uppercase",
+        "letterSpacing": 0.14
+      }
+    }
+  ]
+}

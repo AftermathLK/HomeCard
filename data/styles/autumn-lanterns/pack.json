@@ -1,0 +1,199 @@
+{
+  "$schema": "../style-pack.schema.json",
+  "id": "autumn-lanterns",
+  "name": "Autumn Lanterns",
+  "version": "1.0.0",
+  "author": "HomeCard contributors",
+  "license": "CC0-1.0",
+  "description": "Warm lantern light, maple leaves, kraft textures and copper foils for Thanksgiving and autumn gatherings.",
+  "occasions": [
+    "thanksgiving",
+    "halloween",
+    "new-home"
+  ],
+  "palettes": [
+    {
+      "id": "harvest-night",
+      "name": "Harvest Night",
+      "colors": {
+        "background": "#1f1a17",
+        "text": "#f4ecdf",
+        "accent": "#d9893b",
+        "accent2": "#b9a26a"
+      }
+    },
+    {
+      "id": "warm-kraft",
+      "name": "Warm Kraft",
+      "colors": {
+        "background": "#efe3cf",
+        "text": "#2d2219",
+        "accent": "#9e4522",
+        "accent2": "#5c6b42"
+      }
+    },
+    {
+      "id": "maple-cider",
+      "name": "Maple Cider",
+      "colors": {
+        "background": "#faf3e8",
+        "text": "#331f16",
+        "accent": "#b84b24",
+        "accent2": "#c28b36"
+      }
+    },
+    {
+      "id": "lantern-ivory",
+      "name": "Lantern Ivory",
+      "colors": {
+        "background": "#f8f5ee",
+        "text": "#242921",
+        "accent": "#a85a2a",
+        "accent2": "#4d694b"
+      }
+    }
+  ],
+  "backgrounds": [
+    {
+      "id": "kraft-fibres",
+      "name": "Kraft paper",
+      "file": "textures/kraft-fibres.svg",
+      "mode": "tile",
+      "tileSizeIn": 2,
+      "kind": "overlay",
+      "tone": "light"
+    },
+    {
+      "id": "maple-scatter",
+      "name": "Maple leaves",
+      "file": "textures/maple-scatter.svg",
+      "mode": "tile",
+      "tileSizeIn": 2,
+      "kind": "overlay",
+      "tone": "light"
+    },
+    {
+      "id": "harvest-plaid",
+      "name": "Harvest plaid",
+      "file": "textures/harvest-plaid.svg",
+      "mode": "tile",
+      "tileSizeIn": 2,
+      "kind": "overlay",
+      "tone": "light"
+    }
+  ],
+  "foils": [
+    {
+      "id": "lantern-copper",
+      "name": "Lantern copper",
+      "stops": [
+        "#7a4a2a",
+        "#e8b38a",
+        "#9c5f37",
+        "#f5d0b0",
+        "#6e3f22"
+      ],
+      "angle": 120
+    },
+    {
+      "id": "harvest-gold",
+      "name": "Harvest gold",
+      "stops": [
+        "#855e1c",
+        "#ebd07e",
+        "#b3842d",
+        "#faebb8",
+        "#704e15"
+      ],
+      "angle": 135
+    }
+  ],
+  "ornaments": [
+    {
+      "id": "maple-divider",
+      "name": "Maple divider",
+      "file": "ornaments/maple-divider.svg",
+      "kind": "divider",
+      "tags": [
+        "thanksgiving",
+        "autumn",
+        "maple",
+        "divider"
+      ]
+    },
+    {
+      "id": "acorn-corner",
+      "name": "Acorn corner",
+      "file": "ornaments/acorn-corner.svg",
+      "kind": "corner",
+      "tags": [
+        "autumn",
+        "acorn",
+        "corner"
+      ]
+    },
+    {
+      "id": "autumn-lantern",
+      "name": "Autumn lantern",
+      "file": "ornaments/autumn-lantern.svg",
+      "kind": "ornament",
+      "tags": [
+        "autumn",
+        "lantern",
+        "thanksgiving",
+        "halloween"
+      ]
+    }
+  ],
+  "templates": [
+    "templates/lantern-framed-hero.json",
+    "templates/lantern-split-duo.json",
+    "templates/lantern-note.json"
+  ],
+  "fontPairings": [
+    {
+      "id": "lantern-serif",
+      "name": "Lantern serif",
+      "mood": "Warm & classic",
+      "display": {
+        "family": "Playfair Display",
+        "weight": 700,
+        "style": "italic"
+      },
+      "body": {
+        "family": "Lora",
+        "weight": 400,
+        "style": "normal"
+      },
+      "accent": {
+        "family": "Josefin Sans",
+        "weight": 600,
+        "style": "normal",
+        "transform": "uppercase",
+        "letterSpacing": 0.16
+      }
+    },
+    {
+      "id": "harvest-editorial",
+      "name": "Harvest editorial",
+      "mood": "Crisp & cozy",
+      "display": {
+        "family": "DM Serif Display",
+        "weight": 400,
+        "style": "normal"
+      },
+      "body": {
+        "family": "Work Sans",
+        "weight": 400,
+        "style": "normal"
+      },
+      "accent": {
+        "family": "Montserrat",
+        "weight": 600,
+        "style": "normal",
+        "transform": "uppercase",
+        "letterSpacing": 0.14
+      }
+    }
+  ]
+}

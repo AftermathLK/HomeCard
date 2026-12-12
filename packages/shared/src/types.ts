@@ -290,7 +290,16 @@ export type BackdropKind =
   | 'plaid'
   | 'deco-border'
   | 'scallop-frame'
-  | 'radial-glow';
+  | 'radial-glow'
+  | 'confetti'
+  | 'burst'
+  | 'hearts'
+  | 'leaves'
+  | 'polka'
+  | 'gingham'
+  | 'stripes'
+  | 'botanical-frame'
+  | 'herringbone';
 
 export interface BackdropSpec {
   kind: BackdropKind;

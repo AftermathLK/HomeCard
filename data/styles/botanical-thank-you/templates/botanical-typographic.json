@@ -1,0 +1,212 @@
+{
+  "id": "botanical-typographic",
+  "name": "Botanical Stationery",
+  "description": "A photo-free foil greeting with an olive crest — ideal for thank-you notes.",
+  "kinds": [
+    "front"
+  ],
+  "category": "typography",
+  "layouts": {
+    "portrait": [
+      {
+        "type": "ornament",
+        "asset": "pack:botanical-thank-you/ornaments/olive-crest.svg",
+        "rect": [
+          0.38,
+          0.14,
+          0.24,
+          0.17
+        ],
+        "color": "@accent",
+        "color2": "@accent2"
+      },
+      {
+        "type": "text",
+        "role": "headline",
+        "rect": [
+          0.1,
+          0.35,
+          0.8,
+          0.2
+        ],
+        "fill": "foil"
+      },
+      {
+        "type": "ornament",
+        "asset": "pack:botanical-thank-you/ornaments/botanical-divider.svg",
+        "rect": [
+          0.24,
+          0.58,
+          0.52,
+          0.045
+        ],
+        "color": "@accent",
+        "color2": "@accent2"
+      },
+      {
+        "type": "text",
+        "role": "subhead",
+        "rect": [
+          0.12,
+          0.65,
+          0.76,
+          0.08
+        ]
+      },
+      {
+        "type": "text",
+        "role": "names",
+        "rect": [
+          0.14,
+          0.78,
+          0.72,
+          0.06
+        ]
+      },
+      {
+        "type": "text",
+        "role": "year",
+        "rect": [
+          0.32,
+          0.86,
+          0.36,
+          0.045
+        ]
+      }
+    ],
+    "landscape": [
+      {
+        "type": "ornament",
+        "asset": "pack:botanical-thank-you/ornaments/olive-crest.svg",
+        "rect": [
+          0.43,
+          0.1,
+          0.14,
+          0.18
+        ],
+        "color": "@accent",
+        "color2": "@accent2"
+      },
+      {
+        "type": "text",
+        "role": "headline",
+        "rect": [
+          0.1,
+          0.32,
+          0.8,
+          0.22
+        ],
+        "fill": "foil"
+      },
+      {
+        "type": "ornament",
+        "asset": "pack:botanical-thank-you/ornaments/botanical-divider.svg",
+        "rect": [
+          0.3,
+          0.57,
+          0.4,
+          0.05
+        ],
+        "color": "@accent",
+        "color2": "@accent2"
+      },
+      {
+        "type": "text",
+        "role": "subhead",
+        "rect": [
+          0.14,
+          0.65,
+          0.72,
+          0.08
+        ]
+      },
+      {
+        "type": "text",
+        "role": "names",
+        "rect": [
+          0.18,
+          0.76,
+          0.64,
+          0.07
+        ]
+      },
+      {
+        "type": "text",
+        "role": "year",
+        "rect": [
+          0.34,
+          0.85,
+          0.32,
+          0.05
+        ]
+      }
+    ],
+    "square": [
+      {
+        "type": "ornament",
+        "asset": "pack:botanical-thank-you/ornaments/olive-crest.svg",
+        "rect": [
+          0.4,
+          0.12,
+          0.2,
+          0.2
+        ],
+        "color": "@accent",
+        "color2": "@accent2"
+      },
+      {
+        "type": "text",
+        "role": "headline",
+        "rect": [
+          0.1,
+          0.36,
+          0.8,
+          0.2
+        ],
+        "fill": "foil"
+      },
+      {
+        "type": "ornament",
+        "asset": "pack:botanical-thank-you/ornaments/botanical-divider.svg",
+        "rect": [
+          0.26,
+          0.59,
+          0.48,
+          0.045
+        ],
+        "color": "@accent",
+        "color2": "@accent2"
+      },
+      {
+        "type": "text",
+        "role": "subhead",
+        "rect": [
+          0.12,
+          0.66,
+          0.76,
+          0.08
+        ]
+      },
+      {
+        "type": "text",
+        "role": "names",
+        "rect": [
+          0.14,
+          0.78,
+          0.72,
+          0.06
+        ]
+      },
+      {
+        "type": "text",
+        "role": "year",
+        "rect": [
+          0.32,
+          0.86,
+          0.36,
+          0.045
+        ]
+      }
+    ]
+  }
+}

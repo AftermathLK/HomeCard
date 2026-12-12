@@ -405,6 +405,96 @@ add({
   id: 'necktie', name: 'Necktie', kind: 'ornament', tags: ['fathers-day', 'graduation'], twoTone: true,
   svg: `<polygon style="${P}" points="42,6 58,6 60,20 40,20"/><polygon style="${P}" points="40,20 60,20 68,76 50,96 32,76"/><path style="${SS}" stroke-width="3" d="M42 34 L58 28 M40 50 L62 42 M38 66 L64 56"/>`,
 });
+// Party hat
+add({
+  id: 'party-hat', name: 'Party Hat', kind: 'ornament', tags: ['birthday', 'first-birthday', 'new-year'], twoTone: true,
+  svg: `<polygon style="${P}" points="50,16 84,88 16,88"/><path style="${SS}" stroke-width="4" d="M36 46 L64 46 M26 68 L74 68"/><circle style="${S}" cx="50" cy="14" r="8"/><circle style="${S}" cx="20" cy="88" r="4"/><circle style="${S}" cx="35" cy="88" r="4"/><circle style="${S}" cx="50" cy="88" r="4"/><circle style="${S}" cx="65" cy="88" r="4"/><circle style="${S}" cx="80" cy="88" r="4"/>`,
+});
+// Birthday candles
+add({
+  id: 'candles', name: 'Birthday Candles', kind: 'ornament', tags: ['birthday', 'first-birthday'], twoTone: true,
+  svg: `${flame(28, 22, 4.5)}${flame(50, 14, 5)}${flame(72, 22, 4.5)}<rect style="${P}" x="22" y="28" width="12" height="58" rx="2"/><rect style="${P}" x="44" y="20" width="12" height="66" rx="2"/><rect style="${P}" x="66" y="28" width="12" height="58" rx="2"/><path style="${SS}" stroke-width="2.5" d="M22 44 L34 38 M22 62 L34 56 M44 38 L56 32 M44 58 L56 52 M66 44 L78 38 M66 62 L78 56"/><rect style="${S}" x="12" y="86" width="76" height="5" rx="2"/>`,
+});
+// Cupcake
+add({
+  id: 'cupcake', name: 'Cupcake', kind: 'ornament', tags: ['birthday', 'first-birthday', 'mothers-day', 'thank-you'], twoTone: true,
+  svg: `<polygon style="${P}" points="22,56 78,56 70,90 30,90"/><path style="${SS}" stroke-width="2.2" d="M34 58 L37 88 M50 58 L50 88 M66 58 L63 88"/><path style="${S}" d="M20 56 C16 42 28 36 34 38 C36 26 64 26 66 38 C72 36 84 42 80 56Z"/><circle style="${P}" cx="50" cy="22" r="7"/>`,
+});
+// Crown
+add({
+  id: 'crown', name: 'Crown', kind: 'ornament', tags: ['birthday', 'new-year', 'mothers-day', 'fathers-day', 'graduation'], twoTone: true,
+  svg: `<polygon style="${P}" points="14,74 10,32 32,52 50,24 68,52 90,32 86,74"/><rect style="${S}" x="14" y="74" width="72" height="10" rx="3"/><circle style="${S}" cx="10" cy="28" r="4.5"/><circle style="${S}" cx="50" cy="20" r="5.5"/><circle style="${S}" cx="90" cy="28" r="4.5"/>`,
+});
+// Starburst
+add({
+  id: 'starburst', name: 'Starburst', kind: 'ornament', tags: ['new-year', 'birthday', 'july-4', 'graduation', 'holiday'], twoTone: true,
+  svg: `${rotAll(12, (i) => `<path style="${i % 2 ? SS : SP}" stroke-width="${i % 2 ? 2.2 : 3.4}" stroke-linecap="round" d="M50 50 V${i % 2 ? 18 : 8}"/>`)}<circle style="${S}" cx="50" cy="50" r="8"/>`,
+});
+// Bells
+add({
+  id: 'bells', name: 'Holiday Bells', kind: 'ornament', tags: ['christmas', 'holiday', 'wedding', 'new-year'], twoTone: true,
+  svg: `<g transform="rotate(-18 42 52)"><path style="${P}" d="M42 22 C28 22 22 36 20 58 L14 68 H70 L64 58 C62 36 56 22 42 22Z"/><circle style="${S}" cx="42" cy="72" r="6"/></g><g transform="rotate(18 58 52)"><path style="${P}" d="M58 22 C44 22 38 36 36 58 L30 68 H86 L80 58 C78 36 72 22 58 22Z"/><circle style="${S}" cx="58" cy="72" r="6"/></g><path style="${S}" d="M50 22 C36 8 24 18 34 26Z M50 22 C64 8 76 18 66 26Z"/>`,
+});
+// Gingerbread
+add({
+  id: 'gingerbread', name: 'Gingerbread', kind: 'ornament', tags: ['christmas', 'holiday', 'winter'], twoTone: true,
+  svg: `<circle style="${P}" cx="50" cy="24" r="14"/><path style="${P}" d="M20 42 H80 C84 42 84 52 80 52 H64 V88 C64 93 55 93 55 88 V68 H45 V88 C45 93 36 93 36 88 V52 H20 C16 52 16 42 20 42Z"/><circle style="${S}" cx="45" cy="21" r="2.2"/><circle style="${S}" cx="55" cy="21" r="2.2"/><circle style="${S}" cx="50" cy="48" r="3"/><circle style="${S}" cx="50" cy="58" r="3"/>`,
+});
+// Mistletoe
+add({
+  id: 'mistletoe', name: 'Mistletoe', kind: 'ornament', tags: ['christmas', 'holiday', 'winter'], twoTone: true,
+  svg: `<path style="${SP}" stroke-width="2.5" d="M50 10 V40 M50 40 L30 68 M50 40 L70 68 M50 40 V76"/><g transform="translate(30 68) rotate(130)">${leaf(26, 8)}</g><g transform="translate(70 68) rotate(50)">${leaf(26, 8)}</g><g transform="translate(36 46) rotate(155)">${leaf(22, 7)}</g><g transform="translate(64 46) rotate(25)">${leaf(22, 7)}</g><circle style="${S}" cx="44" cy="46" r="4.5"/><circle style="${S}" cx="56" cy="46" r="4.5"/><circle style="${S}" cx="50" cy="54" r="4.5"/><path style="${S}" d="M50 18 C38 8 30 16 38 22Z M50 18 C62 8 70 16 62 22Z"/>`,
+});
+// Rose
+add({
+  id: 'rose', name: 'Rose', kind: 'ornament', tags: ['valentines', 'mothers-day', 'wedding', 'thank-you'], twoTone: true,
+  svg: `<path style="${SS}" stroke-width="3" stroke-linecap="round" d="M50 56 V94"/><g transform="translate(50 76) rotate(-35)">${leaf(22, 7, S)}</g><g transform="translate(50 82) rotate(215)">${leaf(20, 6.5, S)}</g><circle style="${P}" cx="50" cy="36" r="22"/><path style="${SS}" stroke-width="2.4" d="M50 36 C56 30 62 36 56 44 C48 52 34 44 38 32 C42 20 62 20 66 34"/>`,
+});
+// Daisy
+add({
+  id: 'daisy', name: 'Daisy', kind: 'ornament', tags: ['mothers-day', 'easter', 'spring', 'thank-you', 'birthday'], twoTone: true,
+  svg: `${rotAll(10, () => `<ellipse style="${P}" cx="50" cy="24" rx="7.5" ry="18"/>`)}<circle style="${S}" cx="50" cy="50" r="13"/>`,
+});
+// Butterfly
+add({
+  id: 'butterfly', name: 'Butterfly', kind: 'ornament', tags: ['spring', 'easter', 'mothers-day', 'birthday', 'birth'], twoTone: true,
+  svg: `<path style="${P}" d="M48 48 C34 18 8 20 12 44 C14 54 28 56 48 52Z M52 48 C66 18 92 20 88 44 C86 54 72 56 52 52Z"/><path style="${S}" d="M48 54 C30 56 18 70 28 82 C36 90 48 76 48 58Z M52 54 C70 56 82 70 72 82 C64 90 52 76 52 58Z"/><rect style="${P}" x="47" y="34" width="6" height="36" rx="3"/><path style="${SP}" stroke-width="2" d="M48 34 Q40 20 34 22 M52 34 Q60 20 66 22"/>`,
+});
+// Ghost
+add({
+  id: 'ghost', name: 'Friendly Ghost', kind: 'ornament', tags: ['halloween'], twoTone: true,
+  svg: `<path style="${P}" d="M22 86 V44 C22 24 34 12 50 12 C66 12 78 24 78 44 V86 L68 78 L58 86 L50 78 L42 86 L32 78Z"/><circle style="${S}" cx="40" cy="44" r="5"/><circle style="${S}" cx="60" cy="44" r="5"/><ellipse style="${S}" cx="50" cy="58" rx="5" ry="7"/>`,
+});
+// Spiderweb
+add({
+  id: 'spiderweb', name: 'Spiderweb', kind: 'ornament', tags: ['halloween'], twoTone: true,
+  svg: `${rotAll(8, () => `<path style="${SP}" stroke-width="2" d="M50 50 V6"/>`)}${[14, 26, 38].map((r) => `<circle style="${SS}" stroke-width="1.8" cx="50" cy="50" r="${r}"/>`).join('')}`,
+});
+// Witch hat
+add({
+  id: 'witch-hat', name: 'Witch Hat', kind: 'ornament', tags: ['halloween'], twoTone: true,
+  svg: `<ellipse style="${P}" cx="50" cy="76" rx="44" ry="11"/><path style="${P}" d="M24 74 L46 16 L60 28 L76 74Z"/><path style="${S}" d="M27 64 Q50 70 73 64 L75 72 Q50 78 25 72Z"/><rect style="${P}" x="44" y="63" width="12" height="11" rx="1.5"/>`,
+});
+// Acorn
+add({
+  id: 'acorn', name: 'Acorn', kind: 'ornament', tags: ['thanksgiving', 'autumn', 'new-home'], twoTone: true,
+  svg: `<path style="${SP}" stroke-width="4" stroke-linecap="round" d="M50 10 C50 18 52 22 54 26"/><path style="${S}" d="M20 42 C20 26 80 26 80 42 C80 48 74 50 50 50 C26 50 20 48 20 42Z"/><path style="${P}" d="M26 48 H74 V56 C74 74 62 86 50 92 C38 86 26 74 26 56Z"/>`,
+});
+// Bowtie
+add({
+  id: 'bowtie', name: 'Bowtie', kind: 'ornament', tags: ['fathers-day', 'wedding', 'new-year', 'graduation'], twoTone: true,
+  svg: `<polygon style="${P}" points="10,26 46,44 46,56 10,74"/><polygon style="${P}" points="90,26 54,44 54,56 90,74"/><rect style="${S}" x="43" y="40" width="14" height="20" rx="4"/>`,
+});
+// Trophy
+add({
+  id: 'trophy', name: 'Trophy', kind: 'ornament', tags: ['fathers-day', 'graduation', 'birthday'], twoTone: true,
+  svg: `<path style="${SP}" stroke-width="5" d="M28 24 H14 C14 44 22 50 32 50 M72 24 H86 C86 44 78 50 68 50"/><path style="${P}" d="M28 16 H72 V42 C72 58 62 66 50 66 C38 66 28 58 28 42Z"/><rect style="${S}" x="44" y="66" width="12" height="14"/><rect style="${P}" x="30" y="80" width="40" height="10" rx="2"/>`,
+});
+// Ribbon banner divider
+add({
+  id: 'ribbon-banner', name: 'Ribbon Banner', kind: 'divider', tags: ['birthday', 'wedding', 'graduation', 'christmas', 'thank-you', 'any'], twoTone: true, vb: '0 0 200 44',
+  svg: `<polygon style="${S}" points="8,14 38,14 38,36 8,36 18,25"/><polygon style="${S}" points="192,14 162,14 162,36 192,36 182,25"/><rect style="${P}" x="32" y="8" width="136" height="24" rx="2"/>`,
+});
 // Confetti scatter
 add({
   id: 'confetti', name: 'Confetti', kind: 'scatter', tags: ['new-year', 'birthday', 'first-birthday', 'graduation', 'july-4', 'any'], twoTone: true,

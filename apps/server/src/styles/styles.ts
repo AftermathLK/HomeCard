@@ -6,6 +6,7 @@ import { gzipSync } from 'node:zlib';
 import type { FastifyInstance } from 'fastify';
 import { parsePackAssetRef, resolveStylePack, type ResolvedStylePack, type StylePackManifest } from '@homecard/shared';
 import { adminOf, clientIp, userOf } from '../auth/context';
+import { compareSemver } from '../auth/updates';
 import { config } from '../config';
 import { emit } from '../events';
 import { audit } from '../security/audit';
@@ -296,14 +297,22 @@ export async function saveBackgroundToUploads(srcAbs: string, niceName: string, 
  * version appear automatically.
  */
 export async function seedStarterKit(log: (m: string) => void) {
-  const copyTree = async (src: string, dst: string) => {
+  const copyTree = async (src: string, dst: string, overwrite = false) => {
     const st = await fsp.stat(src);
     if (st.isFile()) {
-      if (!(await exists(dst))) await fsp.copyFile(src, dst);
+      if (overwrite || !(await exists(dst))) await fsp.copyFile(src, dst);
       return;
     }
     await ensureDir(dst);
-    for (const e of await fsp.readdir(src, { withFileTypes: true })) await copyTree(path.join(src, e.name), path.join(dst, e.name));
+    for (const e of await fsp.readdir(src, { withFileTypes: true })) await copyTree(path.join(src, e.name), path.join(dst, e.name), overwrite);
+  };
+  const packVersion = async (dir: string): Promise<string | null> => {
+    try {
+      const raw = JSON.parse(await fsp.readFile(path.join(dir, 'pack.json'), 'utf8')) as { version?: unknown };
+      return typeof raw?.version === 'string' ? raw.version : null;
+    } catch {
+      return null;
+    }
   };
   for (const name of ['styles', 'fonts'] as const) {
     const src = path.join(config.starterDir, name);
@@ -313,17 +322,28 @@ export async function seedStarterKit(log: (m: string) => void) {
     const markerFile = path.join(dst, '.homecard-seeded.json');
     const seeded = new Set<string>(await readJsonSafe(markerFile));
     const added: string[] = [];
+    const updated: string[] = [];
     for (const e of await fsp.readdir(src)) {
-      if (e.startsWith('.') || seeded.has(e)) continue;
+      if (e.startsWith('.')) continue;
+      const srcEntry = path.join(src, e);
       const target = path.join(dst, e);
-      if (!(await exists(target))) {
-        await copyTree(path.join(src, e), target);
-        added.push(e);
+      if (!seeded.has(e)) {
+        if (!(await exists(target))) {
+          await copyTree(srcEntry, target, false);
+          added.push(e);
+        }
+        seeded.add(e);
+      } else if (name === 'styles' && (await exists(target))) {
+        const [bundledVer, installedVer] = await Promise.all([packVersion(srcEntry), packVersion(target)]);
+        if (bundledVer && installedVer && compareSemver(bundledVer, installedVer) > 0) {
+          await copyTree(srcEntry, target, true);
+          updated.push(`${e}@${bundledVer}`);
+        }
       }
-      seeded.add(e);
     }
     await writeFileAtomic(markerFile, JSON.stringify([...seeded].sort(), null, 1));
     if (added.length) log(`Seeded starter ${name}: ${added.join(', ')} -> ${toPosix(dst)}`);
+    if (updated.length) log(`Updated starter ${name}: ${updated.join(', ')} -> ${toPosix(dst)}`);
   }
 }
 

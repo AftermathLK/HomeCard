@@ -2,7 +2,7 @@
   "$schema": "../style-pack.schema.json",
   "id": "love-weddings",
   "name": "Love & Weddings",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": "HomeCard contributors",
   "license": "CC0-1.0",
   "description": "Calligraphy, toile, pearl vellum, vineyards, coastal vows and vintage valentines.",
@@ -802,5 +802,31 @@
     "templates/terracotta-boho-arch.json",
     "templates/vineyard-wedding-split.json",
     "templates/vintage-valentine-heart.json"
+  ],
+  "foils": [
+    {
+      "id": "blush-rose",
+      "name": "Blush rose gold",
+      "stops": [
+        "#9c6368",
+        "#f5c7ca",
+        "#c7858a",
+        "#ffe3e5",
+        "#875358"
+      ],
+      "angle": 135
+    },
+    {
+      "id": "bridal-champagne",
+      "name": "Bridal champagne",
+      "stops": [
+        "#9e8b64",
+        "#f2e6ca",
+        "#c7b385",
+        "#fcf6e8",
+        "#8a7852"
+      ],
+      "angle": 130
+    }
   ]
 }

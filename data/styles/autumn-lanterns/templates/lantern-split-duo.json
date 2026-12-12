@@ -1,0 +1,221 @@
+{
+  "id": "lantern-split-duo",
+  "name": "Harvest Duo",
+  "description": "Two side-by-side autumn photos with maple accents.",
+  "kinds": [
+    "front"
+  ],
+  "category": "collage",
+  "layouts": {
+    "portrait": [
+      {
+        "type": "photo",
+        "slot": 0,
+        "mask": "rounded",
+        "radiusIn": 0.06,
+        "rect": [
+          0.08,
+          0.07,
+          0.4,
+          0.52
+        ],
+        "shadow": true
+      },
+      {
+        "type": "photo",
+        "slot": 1,
+        "mask": "rounded",
+        "radiusIn": 0.06,
+        "rect": [
+          0.52,
+          0.07,
+          0.4,
+          0.52
+        ],
+        "shadow": true
+      },
+      {
+        "type": "ornament",
+        "asset": "pack:autumn-lanterns/ornaments/maple-divider.svg",
+        "rect": [
+          0.24,
+          0.62,
+          0.52,
+          0.045
+        ],
+        "color": "@accent",
+        "color2": "@accent2"
+      },
+      {
+        "type": "text",
+        "role": "headline",
+        "rect": [
+          0.08,
+          0.68,
+          0.84,
+          0.14
+        ]
+      },
+      {
+        "type": "text",
+        "role": "names",
+        "rect": [
+          0.12,
+          0.83,
+          0.76,
+          0.05
+        ]
+      },
+      {
+        "type": "text",
+        "role": "year",
+        "rect": [
+          0.3,
+          0.885,
+          0.4,
+          0.04
+        ]
+      }
+    ],
+    "landscape": [
+      {
+        "type": "photo",
+        "slot": 0,
+        "mask": "rounded",
+        "radiusIn": 0.06,
+        "rect": [
+          0.06,
+          0.08,
+          0.28,
+          0.84
+        ],
+        "shadow": true
+      },
+      {
+        "type": "photo",
+        "slot": 1,
+        "mask": "rounded",
+        "radiusIn": 0.06,
+        "rect": [
+          0.36,
+          0.08,
+          0.28,
+          0.84
+        ],
+        "shadow": true
+      },
+      {
+        "type": "text",
+        "role": "headline",
+        "rect": [
+          0.67,
+          0.22,
+          0.27,
+          0.28
+        ]
+      },
+      {
+        "type": "ornament",
+        "asset": "pack:autumn-lanterns/ornaments/maple-divider.svg",
+        "rect": [
+          0.69,
+          0.52,
+          0.23,
+          0.05
+        ],
+        "color": "@accent",
+        "color2": "@accent2"
+      },
+      {
+        "type": "text",
+        "role": "names",
+        "rect": [
+          0.67,
+          0.6,
+          0.27,
+          0.08
+        ]
+      },
+      {
+        "type": "text",
+        "role": "year",
+        "rect": [
+          0.7,
+          0.7,
+          0.21,
+          0.05
+        ]
+      }
+    ],
+    "square": [
+      {
+        "type": "photo",
+        "slot": 0,
+        "mask": "rounded",
+        "radiusIn": 0.06,
+        "rect": [
+          0.08,
+          0.07,
+          0.4,
+          0.5
+        ],
+        "shadow": true
+      },
+      {
+        "type": "photo",
+        "slot": 1,
+        "mask": "rounded",
+        "radiusIn": 0.06,
+        "rect": [
+          0.52,
+          0.07,
+          0.4,
+          0.5
+        ],
+        "shadow": true
+      },
+      {
+        "type": "ornament",
+        "asset": "pack:autumn-lanterns/ornaments/maple-divider.svg",
+        "rect": [
+          0.26,
+          0.6,
+          0.48,
+          0.045
+        ],
+        "color": "@accent",
+        "color2": "@accent2"
+      },
+      {
+        "type": "text",
+        "role": "headline",
+        "rect": [
+          0.08,
+          0.66,
+          0.84,
+          0.14
+        ]
+      },
+      {
+        "type": "text",
+        "role": "names",
+        "rect": [
+          0.12,
+          0.815,
+          0.76,
+          0.05
+        ]
+      },
+      {
+        "type": "text",
+        "role": "year",
+        "rect": [
+          0.3,
+          0.875,
+          0.4,
+          0.045
+        ]
+      }
+    ]
+  }
+}

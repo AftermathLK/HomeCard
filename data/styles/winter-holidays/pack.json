@@ -2,7 +2,7 @@
   "$schema": "../style-pack.schema.json",
   "id": "winter-holidays",
   "name": "Winter Holidays",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": "HomeCard contributors",
   "license": "CC0-1.0",
   "description": "Christmas and winter looks: plaid lodges, Nordic snow, peppermint, gingerbread, letterpress evergreens and starry solstice nights.",
@@ -848,5 +848,43 @@
     "templates/vintage-noel-arch.json",
     "templates/winter-solstice-celestial-arch.json",
     "templates/winter-solstice-celestial-back-note.json"
+  ],
+  "foils": [
+    {
+      "id": "holly-gold",
+      "name": "Holly gold",
+      "stops": [
+        "#85611a",
+        "#efd682",
+        "#b88a28",
+        "#faf0be",
+        "#755314"
+      ],
+      "angle": 135
+    },
+    {
+      "id": "frost-silver",
+      "name": "Frost silver",
+      "stops": [
+        "#6b7c8c",
+        "#dce9f5",
+        "#8fa4b8",
+        "#f5faff",
+        "#5a6b7a"
+      ],
+      "angle": 130
+    },
+    {
+      "id": "crimson-foil",
+      "name": "Crimson foil",
+      "stops": [
+        "#6e1222",
+        "#e0586d",
+        "#9e1c32",
+        "#f799a8",
+        "#590d1a"
+      ],
+      "angle": 125
+    }
   ]
 }

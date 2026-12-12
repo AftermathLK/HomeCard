@@ -1,0 +1,197 @@
+{
+  "$schema": "../style-pack.schema.json",
+  "id": "botanical-thank-you",
+  "name": "Botanical Thank You",
+  "version": "1.0.0",
+  "author": "HomeCard contributors",
+  "license": "CC0-1.0",
+  "description": "Pressed botanicals, soft linen papers and refined stationery layouts for thank-you and Mother’s Day cards.",
+  "occasions": [
+    "thank-you",
+    "mothers-day",
+    "wedding"
+  ],
+  "palettes": [
+    {
+      "id": "pressed-sage",
+      "name": "Pressed Sage",
+      "colors": {
+        "background": "#f7f4ec",
+        "text": "#263329",
+        "accent": "#56755b",
+        "accent2": "#b38d46"
+      }
+    },
+    {
+      "id": "blush-linen",
+      "name": "Blush Linen",
+      "colors": {
+        "background": "#fcf5f2",
+        "text": "#382528",
+        "accent": "#a85a64",
+        "accent2": "#7a8f73"
+      }
+    },
+    {
+      "id": "olive-parchment",
+      "name": "Olive & Parchment",
+      "colors": {
+        "background": "#f3eee2",
+        "text": "#2b2d22",
+        "accent": "#6d7542",
+        "accent2": "#a67b42"
+      }
+    },
+    {
+      "id": "deep-eucalyptus",
+      "name": "Deep Eucalyptus",
+      "colors": {
+        "background": "#1e2c26",
+        "text": "#f4efe4",
+        "accent": "#9cc2a6",
+        "accent2": "#d6b46c"
+      }
+    }
+  ],
+  "backgrounds": [
+    {
+      "id": "pressed-leaves",
+      "name": "Pressed leaves",
+      "file": "textures/pressed-leaves.svg",
+      "mode": "tile",
+      "tileSizeIn": 2,
+      "kind": "overlay",
+      "tone": "light"
+    },
+    {
+      "id": "linen-crosshatch",
+      "name": "Linen weave",
+      "file": "textures/linen-crosshatch.svg",
+      "mode": "tile",
+      "tileSizeIn": 2,
+      "kind": "overlay",
+      "tone": "light"
+    },
+    {
+      "id": "delicate-speckle",
+      "name": "Cotton speckle",
+      "file": "textures/delicate-speckle.svg",
+      "mode": "tile",
+      "tileSizeIn": 2,
+      "kind": "overlay",
+      "tone": "light"
+    }
+  ],
+  "foils": [
+    {
+      "id": "botanical-gold",
+      "name": "Botanical gold",
+      "stops": [
+        "#8a6d2a",
+        "#ebd691",
+        "#ab8a3b",
+        "#f7eab5",
+        "#785e22"
+      ],
+      "angle": 125
+    },
+    {
+      "id": "soft-rose",
+      "name": "Soft rose",
+      "stops": [
+        "#945d63",
+        "#f2c2c6",
+        "#bd7e85",
+        "#ffe0e3",
+        "#804d53"
+      ],
+      "angle": 135
+    }
+  ],
+  "ornaments": [
+    {
+      "id": "botanical-divider",
+      "name": "Botanical divider",
+      "file": "ornaments/botanical-divider.svg",
+      "kind": "divider",
+      "tags": [
+        "thank-you",
+        "botanical",
+        "divider"
+      ]
+    },
+    {
+      "id": "fern-corner",
+      "name": "Fern corner",
+      "file": "ornaments/fern-corner.svg",
+      "kind": "corner",
+      "tags": [
+        "botanical",
+        "leaf",
+        "corner"
+      ]
+    },
+    {
+      "id": "olive-crest",
+      "name": "Olive crest",
+      "file": "ornaments/olive-crest.svg",
+      "kind": "ornament",
+      "tags": [
+        "botanical",
+        "wreath",
+        "thank-you"
+      ]
+    }
+  ],
+  "templates": [
+    "templates/botanical-card-hero.json",
+    "templates/botanical-typographic.json",
+    "templates/botanical-letter.json"
+  ],
+  "fontPairings": [
+    {
+      "id": "pressed-serif",
+      "name": "Pressed serif",
+      "mood": "Refined & airy",
+      "display": {
+        "family": "Cormorant Garamond",
+        "weight": 600,
+        "style": "italic"
+      },
+      "body": {
+        "family": "Lora",
+        "weight": 400,
+        "style": "normal"
+      },
+      "accent": {
+        "family": "Josefin Sans",
+        "weight": 600,
+        "style": "normal",
+        "transform": "uppercase",
+        "letterSpacing": 0.16
+      }
+    },
+    {
+      "id": "calligraphy-note",
+      "name": "Calligraphy note",
+      "mood": "Graceful & personal",
+      "display": {
+        "family": "Parisienne",
+        "weight": 400,
+        "style": "normal"
+      },
+      "body": {
+        "family": "EB Garamond",
+        "weight": 400,
+        "style": "normal"
+      },
+      "accent": {
+        "family": "Raleway",
+        "weight": 600,
+        "style": "normal",
+        "transform": "uppercase",
+        "letterSpacing": 0.15
+      }
+    }
+  ]
+}

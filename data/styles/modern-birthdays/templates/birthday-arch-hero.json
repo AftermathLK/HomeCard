@@ -1,0 +1,191 @@
+{
+  "id": "birthday-arch-hero",
+  "name": "Celebration Arch",
+  "description": "An arched birthday photo with a party divider and bold greeting.",
+  "kinds": [
+    "front"
+  ],
+  "category": "cutout",
+  "layouts": {
+    "portrait": [
+      {
+        "type": "photo",
+        "slot": 0,
+        "mask": "arch",
+        "rect": [
+          0.1,
+          0.07,
+          0.8,
+          0.54
+        ],
+        "shadow": true
+      },
+      {
+        "type": "ornament",
+        "asset": "pack:modern-birthdays/ornaments/party-divider.svg",
+        "rect": [
+          0.24,
+          0.635,
+          0.52,
+          0.045
+        ],
+        "color": "@accent",
+        "color2": "@accent2"
+      },
+      {
+        "type": "text",
+        "role": "headline",
+        "rect": [
+          0.08,
+          0.695,
+          0.84,
+          0.13
+        ]
+      },
+      {
+        "type": "text",
+        "role": "names",
+        "rect": [
+          0.12,
+          0.835,
+          0.76,
+          0.05
+        ]
+      },
+      {
+        "type": "text",
+        "role": "year",
+        "rect": [
+          0.3,
+          0.89,
+          0.4,
+          0.04
+        ]
+      }
+    ],
+    "landscape": [
+      {
+        "type": "photo",
+        "slot": 0,
+        "rect": [
+          0,
+          0,
+          0.56,
+          1
+        ],
+        "bleed": true
+      },
+      {
+        "type": "ornament",
+        "asset": "pack:modern-birthdays/ornaments/burst-corner.svg",
+        "rect": [
+          0.84,
+          0.06,
+          0.11,
+          0.14
+        ],
+        "color": "@accent",
+        "color2": "@accent2",
+        "flipX": true
+      },
+      {
+        "type": "text",
+        "role": "headline",
+        "rect": [
+          0.6,
+          0.22,
+          0.34,
+          0.26
+        ]
+      },
+      {
+        "type": "ornament",
+        "asset": "pack:modern-birthdays/ornaments/party-divider.svg",
+        "rect": [
+          0.62,
+          0.51,
+          0.3,
+          0.05
+        ],
+        "color": "@accent",
+        "color2": "@accent2"
+      },
+      {
+        "type": "text",
+        "role": "names",
+        "rect": [
+          0.6,
+          0.6,
+          0.34,
+          0.07
+        ]
+      },
+      {
+        "type": "text",
+        "role": "year",
+        "rect": [
+          0.65,
+          0.7,
+          0.24,
+          0.05
+        ]
+      }
+    ],
+    "square": [
+      {
+        "type": "photo",
+        "slot": 0,
+        "mask": "arch",
+        "rect": [
+          0.16,
+          0.06,
+          0.68,
+          0.52
+        ],
+        "shadow": true
+      },
+      {
+        "type": "ornament",
+        "asset": "pack:modern-birthdays/ornaments/party-divider.svg",
+        "rect": [
+          0.28,
+          0.6,
+          0.44,
+          0.045
+        ],
+        "color": "@accent",
+        "color2": "@accent2"
+      },
+      {
+        "type": "text",
+        "role": "headline",
+        "rect": [
+          0.08,
+          0.66,
+          0.84,
+          0.15
+        ]
+      },
+      {
+        "type": "text",
+        "role": "names",
+        "rect": [
+          0.12,
+          0.82,
+          0.76,
+          0.05
+        ]
+      },
+      {
+        "type": "text",
+        "role": "year",
+        "rect": [
+          0.3,
+          0.88,
+          0.4,
+          0.045
+        ]
+      }
+    ]
+  }
+}

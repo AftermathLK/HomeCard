@@ -2,7 +2,7 @@
   "$schema": "../style-pack.schema.json",
   "id": "halloween",
   "name": "Halloween",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": "HomeCard contributors",
   "license": "CC0-1.0",
   "description": "Gothic velvet, retro 1950s pumpkins and friendly little ghosts.",
@@ -153,6 +153,24 @@
       "kind": "overlay",
       "tileSizeIn": 1.71,
       "tone": "dark"
+    },
+    {
+      "id": "cobweb-lace",
+      "name": "Cobweb lace",
+      "file": "textures/cobweb-lace.svg",
+      "mode": "tile",
+      "tileSizeIn": 2,
+      "kind": "overlay",
+      "tone": "light"
+    },
+    {
+      "id": "spooky-stripes",
+      "name": "Haunted stripes",
+      "file": "textures/spooky-stripes.svg",
+      "mode": "tile",
+      "tileSizeIn": 2,
+      "kind": "overlay",
+      "tone": "light"
     }
   ],
   "ornaments": [
@@ -220,5 +238,31 @@
     "templates/vintage-halloween-framed.json",
     "templates/whimsical-boo-trio.json",
     "templates/whimsical-boo-back-note.json"
+  ],
+  "foils": [
+    {
+      "id": "pumpkin-copper",
+      "name": "Pumpkin copper",
+      "stops": [
+        "#7a3310",
+        "#f08b46",
+        "#b8501c",
+        "#ffc08a",
+        "#66280a"
+      ],
+      "angle": 130
+    },
+    {
+      "id": "spooky-violet",
+      "name": "Midnight violet",
+      "stops": [
+        "#3c1a5c",
+        "#a974db",
+        "#5e2f8a",
+        "#d7b4fa",
+        "#2d1147"
+      ],
+      "angle": 135
+    }
   ]
 }

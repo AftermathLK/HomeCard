@@ -2,7 +2,7 @@
   "$schema": "../style-pack.schema.json",
   "id": "birthdays",
   "name": "Birthdays",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": "HomeCard contributors",
   "license": "CC0-1.0",
   "description": "A classic typographic birthday cover and prefilled 20th, 30th, 40th and 50th milestone covers.",
@@ -39,6 +39,128 @@
         "accent": "#a07c34",
         "accent2": "#5f806b"
       }
+    }
+  ],
+  "backgrounds": [
+    {
+      "id": "confetti-dots",
+      "name": "Confetti dots",
+      "file": "textures/confetti-dots.svg",
+      "mode": "tile",
+      "tileSizeIn": 2,
+      "kind": "overlay",
+      "tone": "light"
+    },
+    {
+      "id": "festive-stripes",
+      "name": "Festive stripes",
+      "file": "textures/festive-stripes.svg",
+      "mode": "tile",
+      "tileSizeIn": 2,
+      "kind": "overlay",
+      "tone": "light"
+    },
+    {
+      "id": "star-sprinkle",
+      "name": "Birthday sparkles",
+      "file": "textures/star-sprinkle.svg",
+      "mode": "tile",
+      "tileSizeIn": 2,
+      "kind": "overlay",
+      "tone": "light"
+    },
+    {
+      "id": "ribbon-grid",
+      "name": "Gift wrap grid",
+      "file": "textures/ribbon-grid.svg",
+      "mode": "tile",
+      "tileSizeIn": 2,
+      "kind": "overlay",
+      "tone": "light"
+    }
+  ],
+  "foils": [
+    {
+      "id": "birthday-gold",
+      "name": "Party gold",
+      "stops": [
+        "#946d1e",
+        "#f4dc86",
+        "#c49430",
+        "#fff0b8",
+        "#856019"
+      ],
+      "angle": 130
+    },
+    {
+      "id": "birthday-rose",
+      "name": "Celebration rose",
+      "stops": [
+        "#8e3e52",
+        "#f2a4b6",
+        "#bf5e74",
+        "#ffd1dc",
+        "#7d3446"
+      ],
+      "angle": 135
+    },
+    {
+      "id": "birthday-violet",
+      "name": "Party violet",
+      "stops": [
+        "#4f2b78",
+        "#bd95ec",
+        "#754aa8",
+        "#e1c9ff",
+        "#412066"
+      ],
+      "angle": 125
+    }
+  ],
+  "ornaments": [
+    {
+      "id": "party-balloon-cluster",
+      "name": "Balloon cluster",
+      "file": "ornaments/party-balloon-cluster.svg",
+      "kind": "ornament",
+      "tags": [
+        "birthday",
+        "balloon",
+        "party"
+      ]
+    },
+    {
+      "id": "celebration-divider",
+      "name": "Celebration divider",
+      "file": "ornaments/celebration-divider.svg",
+      "kind": "divider",
+      "tags": [
+        "birthday",
+        "divider",
+        "star"
+      ]
+    },
+    {
+      "id": "birthday-star-corner",
+      "name": "Star corner",
+      "file": "ornaments/birthday-star-corner.svg",
+      "kind": "corner",
+      "tags": [
+        "birthday",
+        "corner",
+        "star"
+      ]
+    },
+    {
+      "id": "gift-bow",
+      "name": "Gift bow",
+      "file": "ornaments/gift-bow.svg",
+      "kind": "ornament",
+      "tags": [
+        "birthday",
+        "gift",
+        "bow"
+      ]
     }
   ],
   "templates": [

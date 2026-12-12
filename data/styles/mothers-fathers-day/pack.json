@@ -2,7 +2,7 @@
   "$schema": "../style-pack.schema.json",
   "id": "mothers-fathers-day",
   "name": "Mother's & Father's Day",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": "HomeCard contributors",
   "license": "CC0-1.0",
   "description": "Garden roses and soft florals for Mum; pinstripes, leather and the great outdoors for Dad.",
@@ -203,6 +203,24 @@
       "kind": "image",
       "tileSizeIn": 1.71,
       "tone": "light"
+    },
+    {
+      "id": "botanical-dots",
+      "name": "Botanical dots",
+      "file": "textures/botanical-dots.svg",
+      "mode": "tile",
+      "tileSizeIn": 2,
+      "kind": "overlay",
+      "tone": "light"
+    },
+    {
+      "id": "tailored-pinstripe",
+      "name": "Tailored pinstripe",
+      "file": "textures/tailored-pinstripe.svg",
+      "mode": "tile",
+      "tileSizeIn": 2,
+      "kind": "overlay",
+      "tone": "light"
     }
   ],
   "ornaments": [
@@ -293,5 +311,31 @@
     "templates/fathers-day-heritage-split.json",
     "templates/fathers-day-heritage-back-note.json",
     "templates/fathers-day-outdoors-trio.json"
+  ],
+  "foils": [
+    {
+      "id": "rose-champagne",
+      "name": "Rose champagne",
+      "stops": [
+        "#915a5c",
+        "#f0c4c2",
+        "#bd7e80",
+        "#fce2e0",
+        "#7c4a4c"
+      ],
+      "angle": 130
+    },
+    {
+      "id": "tailored-steel",
+      "name": "Brushed steel",
+      "stops": [
+        "#3a4654",
+        "#a7b6c7",
+        "#5d6e80",
+        "#dbe5f0",
+        "#2d3742"
+      ],
+      "angle": 135
+    }
   ]
 }

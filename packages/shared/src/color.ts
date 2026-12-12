@@ -223,4 +223,60 @@ export const BUILTIN_FOILS: FoilDef[] = [
     gradient:
       'linear-gradient(135deg, #7a3f17 0%, #e6a067 22%, #a85b28 38%, #f6c59a 52%, #96501f 68%, #d98c52 84%, #6a3512 100%)',
   },
+  {
+    id: 'champagne',
+    name: 'Champagne foil',
+    mid: '#d9c698',
+    gradient:
+      'linear-gradient(135deg, #9c8860 0%, #f1e6c8 22%, #c2ae7e 38%, #fbf6e6 52%, #b09b6c 68%, #e8d9b4 84%, #8a7750 100%)',
+  },
+  {
+    id: 'ruby',
+    name: 'Ruby foil',
+    mid: '#b3283c',
+    gradient:
+      'linear-gradient(135deg, #6e1020 0%, #e45d72 22%, #9e1b30 38%, #f697a6 52%, #8a1629 68%, #d4475d 84%, #5c0c19 100%)',
+  },
+  {
+    id: 'emerald',
+    name: 'Emerald foil',
+    mid: '#1f7a55',
+    gradient:
+      'linear-gradient(135deg, #0e4a32 0%, #58b98d 22%, #186847 38%, #9be2bf 52%, #14593c 68%, #47a67b 84%, #0b3c28 100%)',
+  },
+  {
+    id: 'sapphire',
+    name: 'Sapphire foil',
+    mid: '#28569c',
+    gradient:
+      'linear-gradient(135deg, #122d5c 0%, #6b9ce0 22%, #1f4785 38%, #adcdf7 52%, #193c72 68%, #5689cf 84%, #0e244a 100%)',
+  },
+  {
+    id: 'amethyst',
+    name: 'Amethyst foil',
+    mid: '#7a459c',
+    gradient:
+      'linear-gradient(135deg, #471e63 0%, #ba85dc 22%, #673488 38%, #dfb9f7 52%, #592a77 68%, #a66fc9 84%, #391652 100%)',
+  },
+  {
+    id: 'bronze',
+    name: 'Antique bronze',
+    mid: '#8f6b43',
+    gradient:
+      'linear-gradient(135deg, #543b20 0%, #c49d70 22%, #7d5b36 38%, #dec098 52%, #6e4e2d 68%, #b38b5e 84%, #473018 100%)',
+  },
+  {
+    id: 'pearl',
+    name: 'Pearl shimmer',
+    mid: '#d8d4de',
+    gradient:
+      'linear-gradient(135deg, #a6a4b4 0%, #f5eef2 24%, #cfd8e4 42%, #ffffff 56%, #dfd2dc 74%, #eef2f7 88%, #9c9aaa 100%)',
+  },
+  {
+    id: 'holographic',
+    name: 'Prismatic foil',
+    mid: '#9aa8d6',
+    gradient:
+      'linear-gradient(135deg, #c97cb8 0%, #89c8e8 22%, #9fe0b6 42%, #f5dc86 62%, #e896a8 82%, #9a8ee0 100%)',
+  },
 ];
