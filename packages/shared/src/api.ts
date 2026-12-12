@@ -1,6 +1,6 @@
 /** DTOs shared by the HTTP API and the web client. */
 import type { SavedCardSize } from './formats';
-import type { FaceBox, PhotoRecord } from './types';
+import type { DuplexFlip, FaceBox, PhotoRecord, SheetSize } from './types';
 import type { LengthUnit } from './units';
 
 export interface HealthInfo {
@@ -21,6 +21,14 @@ export interface HealthInfo {
 
 export type UserRole = 'admin' | 'user';
 
+export interface HomePrinterPrefs {
+  sheetSize?: SheetSize;
+  duplexFlip?: DuplexFlip;
+  gutterIn?: number;
+  backNudgeXMm?: number;
+  backNudgeYMm?: number;
+}
+
 export interface UserPrefs {
   defaultVendorId?: string;
   /** Show and type measurements in inches or millimetres (unset: from the browser's region). */
@@ -29,6 +37,8 @@ export interface UserPrefs {
   favoriteSizes?: string[];
   /** Card sizes the person named and saved. */
   savedSizes?: SavedCardSize[];
+  /** Saved defaults for Home Printer Sheet (N-up) PDF exports. */
+  homePrinter?: HomePrinterPrefs;
 }
 
 export interface SessionUser {

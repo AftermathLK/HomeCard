@@ -219,10 +219,15 @@ export const DEFAULT_EXPORT_OPTIONS: ExportOptions = {
 
 /* ---------- Home-printer sheet imposition (N-up & duplex) ---------- */
 
-export const SHEET_SIZES_IN: Record<SheetSize, { w: number; h: number; label: string }> = {
-  letter: { w: 8.5, h: 11, label: 'US Letter (8.5 × 11")' },
-  a4: { w: 210 / MM_PER_IN, h: 297 / MM_PER_IN, label: 'A4 (210 × 297 mm)' },
+export const SHEET_SIZES_IN: Record<SheetSize, { w: number; h: number; label: string; short: string }> = {
+  letter: { w: 8.5, h: 11, label: 'US Letter (8.5 × 11")', short: 'Letter' },
+  legal: { w: 8.5, h: 14, label: 'US Legal (8.5 × 14")', short: 'Legal' },
+  tabloid: { w: 11, h: 17, label: 'Tabloid / Ledger (11 × 17")', short: 'Tabloid' },
+  a4: { w: 210 / MM_PER_IN, h: 297 / MM_PER_IN, label: 'A4 (210 × 297 mm)', short: 'A4' },
+  a3: { w: 297 / MM_PER_IN, h: 420 / MM_PER_IN, label: 'A3 (297 × 420 mm)', short: 'A3' },
 };
+
+export const ALL_SHEET_NUPS: readonly SheetNup[] = [1, 2, 4, 6, 8];
 
 export const DEFAULT_IMPOSITION_OPTIONS: SheetImpositionOptions = {
   enabled: false,
@@ -273,8 +278,17 @@ export function computeImpositionLayout(
 ): ImpositionLayout {
   const base = SHEET_SIZES_IN[opts.sheetSize] ?? SHEET_SIZES_IN.letter;
   const gutter = Math.max(0, Math.min(1, Number(opts.gutterIn) || 0));
-  const nup: SheetNup = opts.nup === 4 ? 4 : opts.nup === 2 ? 2 : 1;
-  const grids: Array<[number, number]> = nup === 1 ? [[1, 1]] : nup === 2 ? [[2, 1], [1, 2]] : [[2, 2], [4, 1], [1, 4]];
+  const nup: SheetNup = ALL_SHEET_NUPS.includes(opts.nup) ? opts.nup : 1;
+  const grids: Array<[number, number]> =
+    nup === 1
+      ? [[1, 1]]
+      : nup === 2
+        ? [[2, 1], [1, 2]]
+        : nup === 4
+          ? [[2, 2], [4, 1], [1, 4]]
+          : nup === 6
+            ? [[3, 2], [2, 3], [6, 1], [1, 6]]
+            : [[4, 2], [2, 4]];
   const sheetOrients: Array<[number, number]> = [[base.w, base.h], [base.h, base.w]];
   const cardRots: Array<0 | 90> = [0, 90];
 
@@ -349,16 +363,26 @@ export function computeImpositionLayout(
   return { fits: true, sheetW, sheetH, cols, rows, rotateSlotDeg: rot, frontSlots, backSlots };
 }
 
-/** Returns which N-up counts (1, 2, 4) physically fit on the chosen sheet for a card page. */
+/** Returns which N-up counts (1, 2, 4, 6, 8) physically fit on the chosen sheet for a card page. */
 export function availableNups(
   card: Pick<RenderPageSpec, 'widthIn' | 'heightIn' | 'trim'>,
   sheetSize: SheetSize,
   gutterIn = 0.125,
 ): SheetNup[] {
   const out: SheetNup[] = [];
-  for (const nup of [1, 2, 4] as const) {
+  for (const nup of ALL_SHEET_NUPS) {
     const layout = computeImpositionLayout(card, { ...DEFAULT_IMPOSITION_OPTIONS, enabled: true, sheetSize, nup, gutterIn });
     if (layout.fits) out.push(nup);
   }
   return out;
+}
+
+/** Returns the largest N-up count that fits on the chosen sheet (falls back to 1). */
+export function maxFitNup(
+  card: Pick<RenderPageSpec, 'widthIn' | 'heightIn' | 'trim'>,
+  sheetSize: SheetSize,
+  gutterIn = 0.125,
+): SheetNup {
+  const ok = availableNups(card, sheetSize, gutterIn);
+  return ok[ok.length - 1] ?? 1;
 }

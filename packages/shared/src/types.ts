@@ -385,8 +385,8 @@ export interface ProjectSummary {
 /* ---------- Export ---------- */
 
 export type ExportFormat = 'png' | 'jpeg' | 'pdf' | 'share' | 'html';
-export type SheetSize = 'letter' | 'a4';
-export type SheetNup = 1 | 2 | 4;
+export type SheetSize = 'letter' | 'legal' | 'tabloid' | 'a4' | 'a3';
+export type SheetNup = 1 | 2 | 4 | 6 | 8;
 export type DuplexFlip = 'long' | 'short';
 
 export interface SheetImpositionOptions {

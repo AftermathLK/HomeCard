@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import clsx from 'clsx';
 import { AlertTriangle, CheckCircle2, Download, FileArchive, FileImage, FileText, Globe, Maximize2, Printer, Share2, Trash2, X, ZoomIn } from 'lucide-react';
 import {
+  ALL_SHEET_NUPS,
   availableNups,
   computeImpositionLayout,
   DEFAULT_EXPORT_OPTIONS,
@@ -12,8 +13,10 @@ import {
   getVendor,
   hasMailMergeTokens,
   isInsideBlank,
+  maxFitNup,
   pagePixels,
   buildRenderPages,
+  SHEET_SIZES_IN,
   SURFACE_INFO,
   shareDpi,
   type AddressBookDto,
@@ -23,6 +26,7 @@ import {
   type ExportFormat,
   type ExportOptions,
   type ExportRecord,
+  type ImpositionLayout,
   type Recipient,
   type SheetImpositionOptions,
   type SheetNup,
@@ -35,6 +39,7 @@ import { api, enc, onServerEvent } from '@/lib/api';
 import { useAssets } from '@/lib/assets';
 import { useMeasure } from '@/lib/units';
 import { useEditor, useProject } from '@/store/editor';
+import { useSession } from '@/store/session';
 import { useUi } from '@/store/ui';
 
 const FORMATS: Array<{ id: ExportFormat; name: string; hint: string; icon: React.ReactNode }> = [
@@ -63,12 +68,18 @@ function ExportDialog({ project }: { project: CardProject }) {
   const { dims, len } = useMeasure();
   const allSurfaces = project.surfaces.map((s) => s.id);
   const blankInside = isInsideBlank(project);
+  const savedHomePrinter = useSession((s) => s.user?.prefs.homePrinter);
   const [opts, setOpts] = useState<ExportOptions>(() => ({
     ...DEFAULT_EXPORT_OPTIONS,
     format: vendor.recommendedFormat,
     colorProfile: 'srgb',
     surfaces: blankInside ? allSurfaces.filter((s) => s === 'front' || s === 'back') : allSurfaces,
     layout: project.format.fold === 'folded' ? 'spreads' : 'panels',
+    imposition: {
+      ...DEFAULT_IMPOSITION_OPTIONS,
+      ...(savedHomePrinter ?? {}),
+      enabled: false,
+    },
   }));
   const [history, setHistory] = useState<ExportRecord[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -255,35 +266,48 @@ function ExportDialog({ project }: { project: CardProject }) {
                     hint="Tile multiple cards onto US Letter or A4 cardstock with cut marks and duplex back alignment."
                   />
                   {imp.enabled && (
-                    <div className="space-y-2 rounded-lg border border-line bg-white p-2.5">
+                    <div className="space-y-2.5 rounded-lg border border-line bg-white p-2.5">
                       <div>
-                        <div className="label">Sheet size</div>
-                        <Segmented
-                          size="sm"
+                        <div className="label">Paper size</div>
+                        <select
+                          className="input"
                           value={imp.sheetSize}
-                          onChange={(v) => {
-                            const sheetSize = v as SheetSize;
+                          onChange={(e) => {
+                            const sheetSize = e.target.value as SheetSize;
                             const ok = baseCardPages[0] ? availableNups(baseCardPages[0], sheetSize, imp.gutterIn) : [1 as SheetNup];
                             setImp({ sheetSize, nup: ok.includes(imp.nup) ? imp.nup : (ok[ok.length - 1] ?? 1) });
                           }}
-                          options={[
-                            { value: 'letter', label: 'US Letter' },
-                            { value: 'a4', label: 'A4' },
-                          ]}
-                        />
+                        >
+                          {(Object.keys(SHEET_SIZES_IN) as SheetSize[]).map((sz) => (
+                            <option key={sz} value={sz}>
+                              {SHEET_SIZES_IN[sz].label}
+                            </option>
+                          ))}
+                        </select>
                       </div>
                       <div>
-                        <div className="label">Cards per sheet</div>
-                        <div className="flex gap-1">
-                          {([1, 2, 4] as const).map((n) => {
+                        <div className="flex items-center justify-between">
+                          <span className="label mb-0">Cards per sheet</span>
+                          {baseCardPages[0] && (
+                            <button
+                              type="button"
+                              className="text-[11px] font-medium text-brand hover:underline"
+                              onClick={() => setImp({ nup: maxFitNup(baseCardPages[0], imp.sheetSize, imp.gutterIn) })}
+                            >
+                              Fit max ({validNups[validNups.length - 1] ?? 1}-up)
+                            </button>
+                          )}
+                        </div>
+                        <div className="mt-1 flex gap-1">
+                          {ALL_SHEET_NUPS.map((n) => {
                             const ok = validNups.includes(n);
                             return (
                               <button
                                 key={n}
                                 disabled={!ok}
                                 onClick={() => setImp({ nup: n })}
-                                className={clsx('chip flex-1 justify-center', imp.nup === n && ok && 'chip-on', !ok && 'opacity-40 cursor-not-allowed')}
-                                title={ok ? `${n} card${n > 1 ? 's' : ''} per sheet` : `Doesn’t fit ${n}-up on ${imp.sheetSize.toUpperCase()}`}
+                                className={clsx('chip flex-1 justify-center px-1', imp.nup === n && ok && 'chip-on', !ok && 'opacity-35 cursor-not-allowed')}
+                                title={ok ? `${n} card${n > 1 ? 's' : ''} per sheet` : `Doesn’t fit ${n}-up on ${SHEET_SIZES_IN[imp.sheetSize].short}`}
                               >
                                 {n}-up
                               </button>
@@ -291,28 +315,83 @@ function ExportDialog({ project }: { project: CardProject }) {
                           })}
                         </div>
                         {impLayout && !impLayout.fits && (
-                          <p className="mt-1 text-[11px] text-bad">Card is too large for {imp.nup}-up on {imp.sheetSize.toUpperCase()}.</p>
+                          <p className="mt-1 text-[11px] text-bad">Card is too large for {imp.nup}-up on {SHEET_SIZES_IN[imp.sheetSize].short}. Try fewer cards or a larger sheet.</p>
                         )}
                         {impLayout?.fits && (
-                          <p className="mt-1 text-[11px] text-ink-3">
-                            {impLayout.cols}×{impLayout.rows} on {impLayout.sheetW > impLayout.sheetH ? 'landscape' : 'portrait'} {imp.sheetSize.toUpperCase()}
-                            {impLayout.rotateSlotDeg === 90 ? ' (cards rotated 90°)' : ''}.
-                          </p>
+                          <div className="mt-2 flex items-center gap-2.5 rounded-lg bg-paper-2/70 p-2">
+                            <SheetDiagram layout={impLayout} />
+                            <div className="min-w-0 text-[11px] leading-snug text-ink-2">
+                              <div className="font-medium">
+                                {impLayout.cols}×{impLayout.rows} on {impLayout.sheetW > impLayout.sheetH ? 'landscape' : 'portrait'} {SHEET_SIZES_IN[imp.sheetSize].short}
+                              </div>
+                              <div className="text-ink-3">
+                                {impLayout.rotateSlotDeg === 90 ? 'Cards rotated 90° to fit.' : 'Cards upright.'}
+                              </div>
+                            </div>
+                          </div>
                         )}
                       </div>
+                      <div>
+                        <div className="label">Gap between cards</div>
+                        <Segmented
+                          size="sm"
+                          value={String(imp.gutterIn)}
+                          onChange={(v) => {
+                            const g = Number(v);
+                            const ok = baseCardPages[0] ? availableNups(baseCardPages[0], imp.sheetSize, g) : [1 as SheetNup];
+                            setImp({ gutterIn: g, nup: ok.includes(imp.nup) ? imp.nup : (ok[ok.length - 1] ?? 1) });
+                          }}
+                          options={[
+                            { value: '0', label: 'Flush (0")', title: 'No gap — single straight cut between cards' },
+                            { value: '0.125', label: '1/8"' },
+                            { value: '0.25', label: '1/4"' },
+                          ]}
+                        />
+                      </div>
                       {baseCardPages.length > 1 && (
-                        <div>
-                          <div className="label">Duplex flip edge</div>
-                          <Segmented
-                            size="sm"
-                            value={imp.duplexFlip}
-                            onChange={(v) => setImp({ duplexFlip: v as DuplexFlip })}
-                            options={[
-                              { value: 'long', label: 'Long edge' },
-                              { value: 'short', label: 'Short edge' },
-                            ]}
-                          />
-                        </div>
+                        <>
+                          <div>
+                            <div className="label">Duplex flip edge</div>
+                            <Segmented
+                              size="sm"
+                              value={imp.duplexFlip}
+                              onChange={(v) => setImp({ duplexFlip: v as DuplexFlip })}
+                              options={[
+                                { value: 'long', label: 'Long edge' },
+                                { value: 'short', label: 'Short edge' },
+                              ]}
+                            />
+                          </div>
+                          <div>
+                            <div className="label">Back-side alignment nudge (mm)</div>
+                            <div className="grid grid-cols-2 gap-1.5">
+                              <label className="flex items-center gap-1 text-[11px] text-ink-3">
+                                <span>X</span>
+                                <input
+                                  className="input h-7 px-2 text-right font-mono text-[12px]"
+                                  type="number"
+                                  min={-5}
+                                  max={5}
+                                  step={0.5}
+                                  value={imp.backNudgeXMm ?? 0}
+                                  onChange={(e) => setImp({ backNudgeXMm: Math.max(-5, Math.min(5, Number(e.target.value) || 0)) })}
+                                />
+                              </label>
+                              <label className="flex items-center gap-1 text-[11px] text-ink-3">
+                                <span>Y</span>
+                                <input
+                                  className="input h-7 px-2 text-right font-mono text-[12px]"
+                                  type="number"
+                                  min={-5}
+                                  max={5}
+                                  step={0.5}
+                                  value={imp.backNudgeYMm ?? 0}
+                                  onChange={(e) => setImp({ backNudgeYMm: Math.max(-5, Math.min(5, Number(e.target.value) || 0)) })}
+                                />
+                              </label>
+                            </div>
+                          </div>
+                        </>
                       )}
                       <Toggle checked={imp.cropMarks} onChange={(v) => setImp({ cropMarks: v })} label="Cut marks" />
                       {project.format.fold === 'folded' && opts.layout === 'spreads' && (
@@ -758,5 +837,37 @@ function PixelViewer({ src, title, widthPx, heightPx, dpi, onClose }: { src: str
         “100% pixels” shows one file pixel per screen pixel — what the printer’s machine sees. “Actual size” approximates the printed size on a typical display.
       </div>
     </div>
+  );
+}
+
+/** Tiny visual preview of how N cards sit on the chosen paper sheet. */
+function SheetDiagram({ layout }: { layout: ImpositionLayout }) {
+  const maxDim = 44;
+  const scale = maxDim / Math.max(layout.sheetW, layout.sheetH);
+  const w = Math.max(18, Math.round(layout.sheetW * scale));
+  const h = Math.max(18, Math.round(layout.sheetH * scale));
+  return (
+    <svg
+      width={w}
+      height={h}
+      viewBox={`0 0 ${layout.sheetW} ${layout.sheetH}`}
+      className="shrink-0 rounded-[2px] border border-line-2 bg-white shadow-xs"
+      aria-hidden="true"
+    >
+      {layout.frontSlots.map((s, i) => (
+        <rect
+          key={i}
+          x={s.trim.x}
+          y={s.trim.y}
+          width={s.trim.w}
+          height={s.trim.h}
+          rx={0.1}
+          fill="#2d5a47"
+          fillOpacity={0.18}
+          stroke="#2d5a47"
+          strokeWidth={0.16}
+        />
+      ))}
+    </svg>
   );
 }

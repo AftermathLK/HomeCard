@@ -1,5 +1,7 @@
-import type { UserPrefs } from './api';
+import type { HomePrinterPrefs, UserPrefs } from './api';
 import { CARD_SIZES, clampSize, MAX_SAVED_SIZES, SAVED_SIZE_ID_RE, SAVED_SIZE_PREFIX, VENDOR_PRESETS, type SavedCardSize } from './formats';
+import { SHEET_SIZES_IN } from './render';
+import type { SheetSize } from './types';
 
 const BUILTIN_SIZES = new Set(CARD_SIZES.filter((s) => s.id !== 'custom').map((s) => s.id));
 const MAX_FAVORITE_SIZES = 40;
@@ -31,6 +33,16 @@ export function sanitizeUserPrefs(input: unknown): UserPrefs {
     const ok = (id: unknown): id is string =>
       typeof id === 'string' && (BUILTIN_SIZES.has(id) || (id.startsWith(SAVED_SIZE_PREFIX) && SAVED_SIZE_ID_RE.test(id.slice(SAVED_SIZE_PREFIX.length))));
     out.favoriteSizes = [...new Set(p.favoriteSizes.filter(ok))].slice(0, MAX_FAVORITE_SIZES);
+  }
+  if (p.homePrinter && typeof p.homePrinter === 'object') {
+    const hp = p.homePrinter as Record<string, unknown>;
+    const clean: HomePrinterPrefs = {};
+    if (typeof hp.sheetSize === 'string' && hp.sheetSize in SHEET_SIZES_IN) clean.sheetSize = hp.sheetSize as SheetSize;
+    if (hp.duplexFlip === 'long' || hp.duplexFlip === 'short') clean.duplexFlip = hp.duplexFlip;
+    if (typeof hp.gutterIn === 'number' && Number.isFinite(hp.gutterIn)) clean.gutterIn = Math.round(Math.max(0, Math.min(0.5, hp.gutterIn)) * 1000) / 1000;
+    if (typeof hp.backNudgeXMm === 'number' && Number.isFinite(hp.backNudgeXMm)) clean.backNudgeXMm = Math.round(Math.max(-5, Math.min(5, hp.backNudgeXMm)) * 10) / 10;
+    if (typeof hp.backNudgeYMm === 'number' && Number.isFinite(hp.backNudgeYMm)) clean.backNudgeYMm = Math.round(Math.max(-5, Math.min(5, hp.backNudgeYMm)) * 10) / 10;
+    out.homePrinter = clean;
   }
   return out;
 }

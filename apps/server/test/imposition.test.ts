@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { PDFDocument, rgb } from 'pdf-lib';
-import { availableNups, buildRenderPages, computeImpositionLayout, DEFAULT_IMPOSITION_OPTIONS } from '@homecard/shared';
+import { availableNups, buildRenderPages, computeImpositionLayout, DEFAULT_IMPOSITION_OPTIONS, maxFitNup, sanitizeUserPrefs } from '@homecard/shared';
 import { finalizePdf, imposePdfSheets } from '../src/render/pdf';
 
 const PT = 72;
@@ -74,4 +74,31 @@ test('imposePdfSheets embeds vector pages onto Letter sheets and passes finalize
   const p0 = reloaded.getPage(0);
   assert.ok(Math.abs(p0.getWidth() / PT - 11) < 0.01);
   assert.ok(Math.abs(p0.getHeight() / PT - 8.5) < 0.01);
+});
+
+test('Legal, Tabloid, A3, 6-up/8-up, maxFitNup, and homePrinter prefs validation work cleanly', () => {
+  const f5x7 = { sizeId: '5x7', widthIn: 5, heightIn: 7, bleedIn: 0.125, safeIn: 0.25, fold: 'flat' as const, vendorId: 'generic', includeBack: true };
+  const [front5x7] = buildRenderPages(f5x7, { surfaces: ['front'], includeBleed: true, cropMarks: false, layout: 'panels' });
+  // Tabloid (11 x 17") fits 4-up 5x7 cards with bleed
+  assert.equal(maxFitNup(front5x7, 'tabloid', 0.125), 4);
+  // Legal (8.5 x 14") fits 2-up 5x7 cards with bleed
+  assert.equal(maxFitNup(front5x7, 'legal', 0.125), 2);
+
+  // Small 3.5 x 5" card fits 6-up or 8-up on Tabloid / A3
+  const fSmall = { sizeId: 'custom', widthIn: 3.5, heightIn: 5, bleedIn: 0, safeIn: 0.25, fold: 'flat' as const, vendorId: 'generic', includeBack: false };
+  const [frontSmall] = buildRenderPages(fSmall, { surfaces: ['front'], includeBleed: false, cropMarks: false, layout: 'panels' });
+  assert.equal(maxFitNup(frontSmall, 'tabloid', 0.125), 8);
+  assert.ok(availableNups(frontSmall, 'a3', 0.125).includes(6));
+
+  // sanitizeUserPrefs clamps and validates homePrinter defaults
+  const prefs = sanitizeUserPrefs({
+    homePrinter: { sheetSize: 'legal', duplexFlip: 'short', gutterIn: 0.25, backNudgeXMm: 12, backNudgeYMm: -1.5 },
+  });
+  assert.deepEqual(prefs.homePrinter, {
+    sheetSize: 'legal',
+    duplexFlip: 'short',
+    gutterIn: 0.25,
+    backNudgeXMm: 5,
+    backNudgeYMm: -1.5,
+  });
 });

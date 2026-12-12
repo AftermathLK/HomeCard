@@ -1,8 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
 import { AlertTriangle, CalendarDays, CheckCircle2, ExternalLink, FileClock, FolderSync, Images, Package, Printer, Server, Settings2, Type, Upload, UserRound, Users } from 'lucide-react';
-import { HOMECARD_GITHUB_URL, HOMECARD_KOFI_URL, VENDOR_PRESETS, type LengthUnit } from '@homecard/shared';
-import { Modal, Spinner } from '@/components/ui';
+import {
+  HOMECARD_GITHUB_URL,
+  HOMECARD_KOFI_URL,
+  SHEET_SIZES_IN,
+  VENDOR_PRESETS,
+  type DuplexFlip,
+  type HomePrinterPrefs,
+  type LengthUnit,
+  type SheetSize,
+} from '@homecard/shared';
+import { Modal, Segmented, Spinner } from '@/components/ui';
 import { api, upload } from '@/lib/api';
 import { useAssets } from '@/lib/assets';
 import { useMeasure } from '@/lib/units';
@@ -366,6 +375,96 @@ function PrintingSettings() {
         </div>
       </div>
       <p className="text-xs text-ink-3">Vendors change their specs occasionally — compare with the vendor’s current template before a big order.</p>
+      <div className="space-y-3 rounded-xl border border-line bg-white p-4">
+        <div>
+          <div className="text-[14px] font-medium">Home printer sheet defaults</div>
+          <p className="text-xs text-ink-3">Pre-fills the “Home printer sheet (N-up)” options whenever you export a Print PDF.</p>
+        </div>
+        <label className="block">
+          <span className="label">Default paper size</span>
+          <select
+            className="input"
+            value={user.prefs.homePrinter?.sheetSize ?? 'letter'}
+            onChange={(e) => {
+              const hp: HomePrinterPrefs = { ...(user.prefs.homePrinter ?? {}), sheetSize: e.target.value as SheetSize };
+              useSession.getState().savePrefs({ homePrinter: hp }).catch((err) => useUi.getState().toast(err.message, 'error'));
+            }}
+          >
+            {(Object.keys(SHEET_SIZES_IN) as SheetSize[]).map((sz) => (
+              <option key={sz} value={sz}>
+                {SHEET_SIZES_IN[sz].label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <div>
+          <span className="label">Default duplex flip edge</span>
+          <Segmented
+            size="sm"
+            value={user.prefs.homePrinter?.duplexFlip ?? 'long'}
+            onChange={(v) => {
+              const hp: HomePrinterPrefs = { ...(user.prefs.homePrinter ?? {}), duplexFlip: v as DuplexFlip };
+              useSession.getState().savePrefs({ homePrinter: hp }).catch((err) => useUi.getState().toast(err.message, 'error'));
+            }}
+            options={[
+              { value: 'long', label: 'Long edge' },
+              { value: 'short', label: 'Short edge' },
+            ]}
+          />
+        </div>
+        <div>
+          <span className="label">Default gap between cards</span>
+          <Segmented
+            size="sm"
+            value={String(user.prefs.homePrinter?.gutterIn ?? 0.125)}
+            onChange={(v) => {
+              const hp: HomePrinterPrefs = { ...(user.prefs.homePrinter ?? {}), gutterIn: Number(v) };
+              useSession.getState().savePrefs({ homePrinter: hp }).catch((err) => useUi.getState().toast(err.message, 'error'));
+            }}
+            options={[
+              { value: '0', label: 'Flush (0")' },
+              { value: '0.125', label: '1/8"' },
+              { value: '0.25', label: '1/4"' },
+            ]}
+          />
+        </div>
+        <div>
+          <span className="label">Back-side alignment nudge (mm)</span>
+          <div className="grid grid-cols-2 gap-2">
+            <label className="flex items-center gap-1.5 text-xs text-ink-3">
+              <span>Horizontal (X)</span>
+              <input
+                className="input h-8 px-2 text-right font-mono text-[12px]"
+                type="number"
+                min={-5}
+                max={5}
+                step={0.5}
+                value={user.prefs.homePrinter?.backNudgeXMm ?? 0}
+                onChange={(e) => {
+                  const hp: HomePrinterPrefs = { ...(user.prefs.homePrinter ?? {}), backNudgeXMm: Math.max(-5, Math.min(5, Number(e.target.value) || 0)) };
+                  useSession.getState().savePrefs({ homePrinter: hp }).catch((err) => useUi.getState().toast(err.message, 'error'));
+                }}
+              />
+            </label>
+            <label className="flex items-center gap-1.5 text-xs text-ink-3">
+              <span>Vertical (Y)</span>
+              <input
+                className="input h-8 px-2 text-right font-mono text-[12px]"
+                type="number"
+                min={-5}
+                max={5}
+                step={0.5}
+                value={user.prefs.homePrinter?.backNudgeYMm ?? 0}
+                onChange={(e) => {
+                  const hp: HomePrinterPrefs = { ...(user.prefs.homePrinter ?? {}), backNudgeYMm: Math.max(-5, Math.min(5, Number(e.target.value) || 0)) };
+                  useSession.getState().savePrefs({ homePrinter: hp }).catch((err) => useUi.getState().toast(err.message, 'error'));
+                }}
+              />
+            </label>
+          </div>
+          <span className="mt-1 block text-xs text-ink-3">Compensates if your home duplexer shifts the back side by a millimetre or two.</span>
+        </div>
+      </div>
     </div>
   );
 }
