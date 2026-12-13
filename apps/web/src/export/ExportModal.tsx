@@ -263,7 +263,7 @@ function ExportDialog({ project }: { project: CardProject }) {
                       setImp({ enabled: v, nup: nextNup });
                     }}
                     label="Home printer sheet (N-up)"
-                    hint="Tile multiple cards onto US Letter or A4 cardstock with cut marks and duplex back alignment."
+                    hint="Fit multiple cards onto one sheet, with optional cut marks and alignment controls for double-sided printing."
                   />
                   {imp.enabled && (
                     <div className="space-y-2.5 rounded-lg border border-line bg-white p-2.5">
