@@ -419,6 +419,13 @@ writing; printers change them, so compare with the printer's own template before
 | Zazzle / Canva Print | 0.125″ | PNG (or PDF) | Full-bleed upload |
 | Borderless home print | none | PNG | Exact card size with a 0.2″ safe margin |
 
+**Printing several cards at home?** In **Export → Print PDF → Print settings**, turn on
+**Home printer sheet (N-up)**. Choose your **Paper size**, then pick a **Cards per sheet**
+option or click **Fit max** to fit as many as the layout allows. Preview the layout before
+exporting. Print a test sheet at **Actual size (100%)** before using cardstock. For
+double-sided prints, match **Duplex flip edge** to your printer’s setting. If the back is
+shifted, adjust **Back-side alignment nudge (mm)** and print another test.
+
 Folded cards export as **spreads** (outside and inside sheets, what most labs want) or as
 **panels** (one file per page).
 
