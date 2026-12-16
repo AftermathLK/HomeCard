@@ -2,7 +2,7 @@ import { createReadStream } from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import type { FastifyInstance } from 'fastify';
-import type { ExportOptions } from '@homecard/shared';
+import { EXPORT_FORMATS, type ExportOptions } from '@homecard/shared';
 import { clientIp, userOf } from '../auth/context';
 import { loadProject } from '../projects/store';
 import { audit } from '../security/audit';
@@ -31,7 +31,7 @@ export function registerExportRoutes(app: FastifyInstance) {
     const me = userOf(req);
     const { projectId, options } = req.body ?? ({} as any);
     if (!projectId) throw httpError(400, 'projectId required');
-    if (options?.format && !['png', 'jpeg', 'pdf', 'share'].includes(options.format)) throw httpError(400, 'Unknown export format');
+    if (options?.format && !(EXPORT_FORMATS as readonly string[]).includes(options.format)) throw httpError(400, 'Unknown export format');
     const project = await loadProject(me.userId, String(projectId));
     await loadExportIndex();
     const active = listExports(me.userId).filter((r) => r.status === 'queued' || r.status === 'rendering').length;

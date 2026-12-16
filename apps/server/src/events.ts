@@ -41,7 +41,7 @@ export function emit(type: 'fonts' | 'styles' | 'library', data: unknown = {}) {
 }
 
 /** Send a private event to one user's connections only. */
-export function emitTo(userId: string, type: 'export' | 'projects' | 'project-thumb', data: unknown = {}) {
+export function emitTo(userId: string, type: 'export' | 'export-deleted' | 'projects' | 'project-thumb', data: unknown = {}) {
   const payload = `event: ${type}\ndata: ${JSON.stringify(data)}\n\n`;
   for (const c of clients) if (c.userId === userId) send(c, payload);
 }

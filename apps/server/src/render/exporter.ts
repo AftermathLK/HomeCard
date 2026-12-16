@@ -284,6 +284,7 @@ export async function deleteExport(userId: string, id: string) {
   await fsp.rm(exportFolderAbs(userId, entry.rec), { recursive: true, force: true });
   records.delete(entry.rec.id);
   run('DELETE FROM exports WHERE id = ? AND owner_id = ?', entry.rec.id, userId);
+  emitTo(userId, 'export-deleted', { id: entry.rec.id, projectId: entry.rec.projectId });
   return entry.rec;
 }
 

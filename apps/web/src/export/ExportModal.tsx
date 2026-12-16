@@ -15,6 +15,7 @@ import {
   isInsideBlank,
   maxFitNup,
   pagePixels,
+  removeExportFromHistory,
   buildRenderPages,
   SHEET_SIZES_IN,
   SURFACE_INFO,
@@ -81,8 +82,10 @@ function ExportDialog({ project }: { project: CardProject }) {
       enabled: false,
     },
   }));
-  const [history, setHistory] = useState<ExportRecord[]>([]);
-  const [activeId, setActiveId] = useState<string | null>(null);
+  const [exportsState, setExportsState] = useState<{ list: ExportRecord[]; activeId: string | null }>({ list: [], activeId: null });
+  const history = exportsState.list;
+  const activeId = exportsState.activeId;
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
   const [confirmRed, setConfirmRed] = useState(false);
   const [mergeRecipients, setMergeRecipients] = useState<Recipient[]>([]);
@@ -117,22 +120,26 @@ function ExportDialog({ project }: { project: CardProject }) {
   useEffect(() => {
     void useAssets.getState().loadHealth(true).catch(() => null);
     api.get<ExportRecord[]>(`/api/exports?projectId=${enc(project.id)}`).then((list) => {
-      setHistory(list);
-      if (list[0]) setActiveId((id) => id ?? list[0].id);
+      setExportsState((s) => ({
+        list,
+        activeId: s.activeId && list.some((x) => x.id === s.activeId) ? s.activeId : (list[0]?.id ?? null),
+      }));
     });
-    return onServerEvent((type, data: ExportRecord) => {
-      if (type !== 'export' || data.projectId !== project.id) return;
-      setHistory((h) => {
-        const i = h.findIndex((x) => x.id === data.id);
-        if (i < 0) return [data, ...h];
-        const next = h.slice();
-        next[i] = data;
-        return next;
-      });
+    return onServerEvent((type, data: any) => {
+      if (type === 'export' && data?.projectId === project.id) {
+        const rec = data as ExportRecord;
+        setExportsState((s) => {
+          const i = s.list.findIndex((x) => x.id === rec.id);
+          const list = i < 0 ? [rec, ...s.list] : s.list.map((x, idx) => (idx === i ? rec : x));
+          return { list, activeId: s.activeId ?? rec.id };
+        });
+      } else if (type === 'export-deleted' && data?.projectId === project.id && typeof data?.id === 'string') {
+        setExportsState((s) => removeExportFromHistory(s.list, s.activeId, data.id));
+      }
     });
   }, [project.id]);
 
-  const active = history.find((h) => h.id === activeId) ?? null;
+  const active = history.find((h) => h.id === activeId) ?? history[0] ?? null;
   const ghostscript = !!health?.ghostscript.available;
   const cmykProfiles = (health?.iccProfiles ?? []).filter((p) => p.colorSpace === 'cmyk');
   const imp: SheetImpositionOptions = opts.imposition ?? DEFAULT_IMPOSITION_OPTIONS;
@@ -183,8 +190,10 @@ function ExportDialog({ project }: { project: CardProject }) {
       await useEditor.getState().saveNow();
       const payloadOpts: ExportOptions = chosenMergeIds.length ? { ...opts, mailMergeRecipientIds: chosenMergeIds } : { ...opts, mailMergeRecipientIds: undefined };
       const rec = await api.post<ExportRecord>('/api/exports', { projectId: project.id, options: payloadOpts });
-      setHistory((h) => [rec, ...h.filter((x) => x.id !== rec.id)]);
-      setActiveId(rec.id);
+      setExportsState((s) => ({
+        list: [rec, ...s.list.filter((x) => x.id !== rec.id)],
+        activeId: rec.id,
+      }));
       setConfirmRed(false);
     } catch (err: any) {
       useUi.getState().toast(err.message, 'error');
@@ -210,7 +219,7 @@ function ExportDialog({ project }: { project: CardProject }) {
                   <span>
                     <span className="block text-[13px] font-medium">
                       {f.name}
-                      {f.id === vendor.recommendedFormat && <span className="ml-1.5 rounded bg-brand px-1 py-px text-[10px] font-semibold uppercase text-white">{vendor.id === 'generic' ? 'Recommended' : `Best for ${vendor.name}`}</span>}
+                      {f.id === vendor.recommendedFormat && <span className="ml-1.5 inline-block whitespace-nowrap rounded bg-brand px-1 py-px text-[10px] font-semibold uppercase text-white">{vendor.id === 'generic' ? 'Recommended' : `Best for ${vendor.name}`}</span>}
                     </span>
                     <span className="block text-[11px] text-ink-3">{f.hint}</span>
                   </span>
@@ -529,7 +538,7 @@ function ExportDialog({ project }: { project: CardProject }) {
           {history.length > 1 && (
             <div className="flex gap-1 overflow-x-auto border-b border-line px-4 py-2">
               {history.slice(0, 12).map((h) => (
-                <button key={h.id} onClick={() => setActiveId(h.id)} className={clsx('chip shrink-0', h.id === activeId && 'chip-on')}>
+                <button key={h.id} onClick={() => setExportsState((s) => ({ ...s, activeId: h.id }))} className={clsx('chip shrink-0', h.id === active?.id && 'chip-on')}>
                   {h.options.format.toUpperCase()} · {new Date(h.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                   {h.status === 'error' && <AlertTriangle size={11} />}
                 </button>
@@ -539,11 +548,21 @@ function ExportDialog({ project }: { project: CardProject }) {
           <div className="min-h-0 flex-1 overflow-auto">
             {active ? (
               <ExportVerification
+                key={active.id}
                 rec={active}
+                deleting={deletingId === active.id}
                 onDelete={async () => {
-                  await api.del(`/api/exports/${enc(active.id)}`);
-                  setHistory((h) => h.filter((x) => x.id !== active.id));
-                  setActiveId(null);
+                  if (deletingId) return;
+                  const targetId = active.id;
+                  setDeletingId(targetId);
+                  try {
+                    await api.del(`/api/exports/${enc(targetId)}`);
+                    setExportsState((s) => removeExportFromHistory(s.list, s.activeId, targetId));
+                  } catch (err: any) {
+                    useUi.getState().toast(err.message, 'error');
+                  } finally {
+                    setDeletingId(null);
+                  }
                 }}
               />
             ) : (
@@ -562,7 +581,7 @@ function ExportDialog({ project }: { project: CardProject }) {
 
 /* ---------------- Verification ---------------- */
 
-export function ExportVerification({ rec, onDelete }: { rec: ExportRecord; onDelete?: () => void }) {
+export function ExportVerification({ rec, onDelete, deleting = false }: { rec: ExportRecord; onDelete?: () => void; deleting?: boolean }) {
   const viewable = rec.files.filter((f) => f.kind !== 'zip');
   const zip = rec.files.find((f) => f.kind === 'zip');
   const [viewer, setViewer] = useState<{ src: string; title: string; widthPx?: number; heightPx?: number; dpi?: number } | null>(null);
@@ -575,15 +594,32 @@ export function ExportVerification({ rec, onDelete }: { rec: ExportRecord; onDel
         <Spinner size={28} />
         <div className="font-medium">{rec.message ?? 'Rendering…'}</div>
         <ProgressBar value={rec.progress} className="w-72" />
-        <p className="max-w-sm text-center text-xs text-ink-3">Fetching full-resolution originals and rendering at {rec.options.format === 'share' ? '1080 px' : `${rec.options.dpi} DPI`}.</p>
+        <p className="max-w-sm text-center text-xs text-ink-3">
+          Fetching full-resolution originals and rendering at{' '}
+          {rec.options.format === 'share'
+            ? '1080 px'
+            : rec.options.format === 'html'
+              ? rec.options.htmlQuality === 'high'
+                ? '1600 px'
+                : '1080 px'
+              : `${rec.options.dpi} DPI`}
+          .
+        </p>
       </div>
     );
   if (rec.status === 'error')
     return (
       <div className="p-6">
         <div className="rounded-xl bg-bad-soft p-4 text-bad">
-          <div className="flex items-center gap-2 font-medium">
-            <AlertTriangle size={16} /> Export failed
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 font-medium">
+              <AlertTriangle size={16} /> Export failed
+            </div>
+            {onDelete && (
+              <button className="icon-btn" title="Delete this export" disabled={deleting} onClick={onDelete}>
+                <Trash2 size={16} />
+              </button>
+            )}
           </div>
           <pre className="mt-2 whitespace-pre-wrap text-xs">{rec.error}</pre>
         </div>
@@ -612,7 +648,7 @@ export function ExportVerification({ rec, onDelete }: { rec: ExportRecord; onDel
           </a>
         )}
         {onDelete && (
-          <button className="icon-btn" title="Delete this export" onClick={onDelete}>
+          <button className="icon-btn" title="Delete this export" disabled={deleting} onClick={onDelete}>
             <Trash2 size={16} />
           </button>
         )}
@@ -630,16 +666,22 @@ export function ExportVerification({ rec, onDelete }: { rec: ExportRecord; onDel
 
       <div className="space-y-2">
         {viewable.map((f) => {
-          const thumb = f.kind === 'pdf' ? (rec.proofs?.[0] ? proofUrl(rec, rec.proofs[0]) : null) : fileUrl(rec, f);
+          const thumb = f.kind === 'pdf' ? (rec.proofs?.[0] ? proofUrl(rec, rec.proofs[0]) : null) : f.kind === 'html' ? null : fileUrl(rec, f);
           const ok = !f.verified || ((f.verified.widthPx === undefined || f.verified.widthPx === f.widthPx) && (f.verified.heightPx === undefined || f.verified.heightPx === f.heightPx));
           return (
             <div key={f.name} className="flex gap-3 rounded-xl border border-line bg-white p-3">
               <button
                 className="checker relative flex h-28 w-28 shrink-0 items-center justify-center overflow-hidden rounded-lg"
                 onClick={() => thumb && setViewer({ src: thumb, title: f.name, widthPx: f.widthPx, heightPx: f.heightPx, dpi: f.dpi })}
-                title="Open at 100%"
+                title={thumb ? 'Open at 100%' : f.kind === 'html' ? 'Interactive E-Card (.html)' : undefined}
               >
-                {thumb ? <img src={thumb} alt="" className="max-h-full max-w-full object-contain shadow" loading="lazy" /> : <FileText size={28} className="text-ink-3" />}
+                {thumb ? (
+                  <img src={thumb} alt="" className="max-h-full max-w-full object-contain shadow" loading="lazy" />
+                ) : f.kind === 'html' ? (
+                  <Globe size={28} className="text-brand" />
+                ) : (
+                  <FileText size={28} className="text-ink-3" />
+                )}
                 {thumb && (
                   <span className="absolute bottom-1 right-1 rounded bg-black/55 p-0.5 text-white">
                     <ZoomIn size={12} />

@@ -384,7 +384,8 @@ export interface ProjectSummary {
 
 /* ---------- Export ---------- */
 
-export type ExportFormat = 'png' | 'jpeg' | 'pdf' | 'share' | 'html';
+export const EXPORT_FORMATS = ['png', 'jpeg', 'pdf', 'share', 'html'] as const;
+export type ExportFormat = (typeof EXPORT_FORMATS)[number];
 export type SheetSize = 'letter' | 'legal' | 'tabloid' | 'a4' | 'a3';
 export type SheetNup = 1 | 2 | 4 | 6 | 8;
 export type DuplexFlip = 'long' | 'short';

@@ -386,3 +386,22 @@ export function maxFitNup(
   const ok = availableNups(card, sheetSize, gutterIn);
   return ok[ok.length - 1] ?? 1;
 }
+
+/**
+ * Removes an export from a history list and keeps an adjacent remaining export active
+ * instead of clearing the selection while other exports still exist.
+ */
+export function removeExportFromHistory<T extends { id: string }>(
+  list: readonly T[],
+  activeId: string | null,
+  deletedId: string,
+): { list: T[]; activeId: string | null } {
+  const idx = list.findIndex((x) => x.id === deletedId);
+  const next = list.filter((x) => x.id !== deletedId);
+  if (!next.length) return { list: next, activeId: null };
+  if (activeId && activeId !== deletedId && next.some((x) => x.id === activeId)) {
+    return { list: next, activeId };
+  }
+  const fallbackIdx = idx < 0 ? 0 : Math.min(idx, next.length - 1);
+  return { list: next, activeId: next[fallbackIdx].id };
+}

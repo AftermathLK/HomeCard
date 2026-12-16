@@ -95,7 +95,7 @@ export function upload<T>(url: string, files: File[] | FileList, onProgress?: (f
 type Handler = (type: string, data: any) => void;
 const handlers = new Set<Handler>();
 let source: EventSource | null = null;
-const TYPES = ['fonts', 'styles', 'library', 'export', 'projects', 'project-thumb'];
+const TYPES = ['fonts', 'styles', 'library', 'export', 'export-deleted', 'projects', 'project-thumb'];
 
 function ensureSource() {
   if (source || typeof EventSource === 'undefined') return;
