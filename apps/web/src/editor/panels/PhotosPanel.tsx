@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import clsx from 'clsx';
-import { ImagePlus, LayoutGrid, Plus, RefreshCw, Sparkles, Upload, Wand2, X } from 'lucide-react';
+import { ImagePlus, Layers, LayoutGrid, Plus, RefreshCw, Sparkles, Upload, Wand2, X } from 'lucide-react';
 import { DPI_GOOD, DPI_MIN, photoDpi, type PhotoElement, type PhotoRecord } from '@homecard/shared';
 import { Dropzone, Section } from '@/components/ui';
 import { addPhotoFrame, addToTray, autoFill, placeIntoFrame, refitAll, removeFromTray, resolvePhotos } from '@/lib/actions';
@@ -67,16 +67,25 @@ export function PhotosPanel({ compact }: { compact?: boolean }) {
       <Section
         title="Your photos"
         actions={
-          <button className="btn btn-primary btn-sm" onClick={() => useUi.setState({ picker: { elementId: null, multiple: true } })}>
-            <ImagePlus size={14} /> Add photos
-          </button>
+          <div className="flex items-center gap-1">
+            <button
+              className="btn btn-sm"
+              title="Add a page from one of your saved cards (e.g. last year’s card)"
+              onClick={() => useUi.setState({ picker: { elementId: null, multiple: false, source: 'cards' } })}
+            >
+              <Layers size={13} /> Past card
+            </button>
+            <button className="btn btn-primary btn-sm" onClick={() => useUi.setState({ picker: { elementId: null, multiple: true } })}>
+              <ImagePlus size={14} /> Add photos
+            </button>
+          </div>
         }
       >
         {!project.photos.length ? (
           <Dropzone onFiles={onFiles} accept="image/*,.heic,.heif,.tif,.tiff" className="py-8">
             <Upload size={24} className="mx-auto mb-2 text-brand" />
             <div className="text-[13px] font-medium">Drop photos here</div>
-            <div className="mt-1 text-xs text-ink-3">or use “Add photos” to browse Immich and your photo folder</div>
+            <div className="mt-1 text-xs text-ink-3">or browse Immich, your photo folder, or a past HomeCard</div>
           </Dropzone>
         ) : (
           <>

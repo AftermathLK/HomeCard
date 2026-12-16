@@ -31,6 +31,7 @@ export type AuditEvent =
   | 'export.created'
   | 'export.deleted'
   | 'project.shared'
+  | 'project.snapshot'
   | 'project.deleted'
   | 'stock.saved'
   | 'stock.key_saved'

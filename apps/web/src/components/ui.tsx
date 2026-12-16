@@ -151,11 +151,11 @@ export function PackGroup({ name, count, defaultOpen, swatches, children }: { na
   );
 }
 
-export function Segmented<T extends string>({ value, options, onChange, size }: { value: T; options: Array<{ value: T; label: ReactNode; title?: string }>; onChange: (v: T) => void; size?: 'sm' }) {
+export function Segmented<T extends string>({ value, options, onChange, size }: { value: T; options: Array<{ value: T; label: ReactNode; title?: string; disabled?: boolean }>; onChange: (v: T) => void; size?: 'sm' }) {
   return (
     <div className={clsx('seg', size === 'sm' && 'text-[11px]')}>
       {options.map((o) => (
-        <button key={o.value} type="button" data-on={o.value === value} onClick={() => onChange(o.value)} title={o.title}>
+        <button key={o.value} type="button" data-on={o.value === value} disabled={o.disabled} className={clsx(o.disabled && 'opacity-40 cursor-not-allowed')} onClick={() => !o.disabled && onChange(o.value)} title={o.title}>
           {o.label}
         </button>
       ))}

@@ -405,3 +405,88 @@ export function removeExportFromHistory<T extends { id: string }>(
   const fallbackIdx = idx < 0 ? 0 : Math.min(idx, next.length - 1);
   return { list: next, activeId: next[fallbackIdx].id };
 }
+
+/* ------------------------------------------------------------------ */
+/* Reusable card-page snapshots ("Past cards" timeline feature, #22)   */
+/* ------------------------------------------------------------------ */
+
+export const CARD_SNAPSHOT_MODES = ['full', 'no-decor', 'photos-only'] as const;
+export type CardSnapshotMode = (typeof CARD_SNAPSHOT_MODES)[number];
+
+/**
+ * Axis-aligned bounding box (in card trim inches) covering every filled photo frame
+ * on a surface, accounting for element rotation and clamped to the trimmed card area.
+ */
+export function surfacePhotosBounds(project: CardProject, surfaceId: SurfaceId): RectIn | null {
+  const surf = project.surfaces.find((s) => s.id === surfaceId);
+  if (!surf) return null;
+  const filled = surf.elements.filter((e) => e.type === 'photo' && !!e.fill);
+  if (!filled.length) return null;
+
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+
+  for (const el of filled) {
+    const rad = ((el.rotation ?? 0) * Math.PI) / 180;
+    const cx = el.x + el.w / 2;
+    const cy = el.y + el.h / 2;
+    const hw = el.w / 2;
+    const hh = el.h / 2;
+    const cos = Math.cos(rad);
+    const sin = Math.sin(rad);
+    const corners: Array<[number, number]> = [
+      [-hw, -hh],
+      [hw, -hh],
+      [hw, hh],
+      [-hw, hh],
+    ];
+    for (const [dx, dy] of corners) {
+      const px = cx + dx * cos - dy * sin;
+      const py = cy + dx * sin + dy * cos;
+      if (px < minX) minX = px;
+      if (py < minY) minY = py;
+      if (px > maxX) maxX = px;
+      if (py > maxY) maxY = py;
+    }
+  }
+
+  const cw = project.format.widthIn;
+  const ch = project.format.heightIn;
+  const x1 = Math.max(0, Math.min(cw, minX));
+  const y1 = Math.max(0, Math.min(ch, minY));
+  const x2 = Math.max(0, Math.min(cw, maxX));
+  const y2 = Math.max(0, Math.min(ch, maxY));
+  const w = x2 - x1;
+  const h = y2 - y1;
+  if (w <= 0.01 || h <= 0.01) return null;
+  return { x: x1, y: y1, w, h };
+}
+
+/**
+ * Prepares a card project for rendering one surface as a reusable image:
+ *  - 'full': full card page design (photos, text, artwork, background).
+ *  - 'no-decor': card page & background with text, ornaments, stickers, shapes, scrims, QR, and empty slots hidden.
+ *  - 'photos-only': same as 'no-decor', plus a tight crop box around the filled photo frame(s).
+ */
+export function prepareCardSurfaceSnapshot(
+  project: CardProject,
+  surfaceId: SurfaceId,
+  mode: CardSnapshotMode,
+): { project: CardProject; crop: RectIn | null } {
+  if (mode === 'full') return { project, crop: null };
+  const stripped: CardProject = {
+    ...project,
+    surfaces: project.surfaces.map((s) =>
+      s.id !== surfaceId
+        ? s
+        : {
+            ...s,
+            elements: s.elements.filter((e) => e.type === 'photo' && !!e.fill),
+          },
+    ),
+  };
+  const crop = mode === 'photos-only' ? surfacePhotosBounds(project, surfaceId) : null;
+  return { project: stripped, crop };
+}

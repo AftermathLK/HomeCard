@@ -6,10 +6,14 @@ export type StudioTab = 'card' | 'templates' | 'photos' | 'text' | 'style' | 'ba
 export type SettingsTab = 'profile' | 'immich' | 'holidays' | 'users' | 'audit' | 'server' | 'fonts' | 'styles' | 'printing' | 'system';
 export type ViewMode = 'editor' | 'mockup';
 
+export type PickerSource = 'immich' | 'library' | 'cards' | 'upload';
+
 export interface PickerTarget {
   /** Photo element to fill (null = just add to the tray). */
   elementId: string | null;
   multiple: boolean;
+  /** Optional starting tab when opening the picker. */
+  source?: PickerSource;
 }
 
 interface UiState {

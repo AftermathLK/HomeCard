@@ -1,10 +1,10 @@
 import { createReadStream } from 'node:fs';
 import fsp from 'node:fs/promises';
 import type { FastifyInstance } from 'fastify';
-import type { CardProject } from '@homecard/shared';
+import { CARD_SNAPSHOT_MODES, type CardProject, type CardSnapshotMode, type SurfaceId } from '@homecard/shared';
 import { clientIp, userOf, type Actor } from '../auth/context';
 import { emitTo } from '../events';
-import { renderThumbnail } from '../render/exporter';
+import { renderSurfaceSnapshot, renderThumbnail } from '../render/exporter';
 import { audit } from '../security/audit';
 import { findUserById } from '../security/users';
 import { exists, httpError } from '../util/fsx';
@@ -143,5 +143,24 @@ export function registerProjectRoutes(app: FastifyInstance) {
     await renderThumbnail(p, thumbFile(me.userId, p.id), owner(me));
     emitTo(me.userId, 'project-thumb', { id: p.id, at: Date.now() });
     return { ok: true };
+  });
+
+  /** Render one page of an existing card at 300 DPI into the user's uploads so it can be placed on another card (#22). */
+  app.post<{ Params: { id: string }; Body: { surface?: SurfaceId; mode?: CardSnapshotMode } }>('/api/projects/:id/snapshot-image', async (req) => {
+    const me = userOf(req);
+    const p = await loadProject(me.userId, req.params.id);
+    const surface = (req.body?.surface ?? 'front') as SurfaceId;
+    const mode = (req.body?.mode ?? 'full') as CardSnapshotMode;
+    if (!p.surfaces.some((s) => s.id === surface)) throw httpError(400, 'Unknown card page');
+    if (!(CARD_SNAPSHOT_MODES as readonly string[]).includes(mode)) throw httpError(400, 'Unknown snapshot mode');
+    const result = await renderSurfaceSnapshot(p, surface, mode, owner(me));
+    audit({
+      event: 'project.snapshot',
+      userId: me.userId,
+      username: me.username,
+      ip: clientIp(req),
+      detail: { project: p.id, surface, mode, width: result.width, height: result.height },
+    });
+    return result;
   });
 }

@@ -11,10 +11,13 @@ import {
   formatInches,
   hasMailMergeTokens,
   pagePixels,
+  prepareCardSurfaceSnapshot,
   shareDpi,
+  SURFACE_INFO,
   surfacesFor,
   uid,
   type CardProject,
+  type CardSnapshotMode,
   type ExportFileInfo,
   type ExportOptions,
   type ExportRecord,
@@ -29,9 +32,9 @@ import { config, renderOrigin } from '../config';
 import { all, one, run } from '../db';
 import { emitTo } from '../events';
 import { findUserById } from '../security/users';
-import { USER_ID_RE, userExportsDir } from '../storage/paths';
+import { USER_ID_RE, userExportsDir, userUploadsDir } from '../storage/paths';
 import { EphemeralScope } from '../util/ephemeral';
-import { ensureDir, slugify, writeFileAtomic } from '../util/fsx';
+import { ensureDir, httpError, slugify, writeFileAtomic } from '../util/fsx';
 import { withContext } from './browser';
 import { convertPdfToCmyk, ghostscript, rasterizePdf, resolveCmykProfile } from './ghostscript';
 import { dropJob, putJob, type JobOwner } from './jobs';
@@ -725,4 +728,65 @@ export async function renderThumbnail(project: CardProject, outFile: string, own
     const buf = await sharp(png).resize(480, 480, { fit: 'inside' }).jpeg({ quality: 82 }).toBuffer();
     await writeFileAtomic(outFile, buf);
   });
+}
+
+/* ------------------------------------------------------------------ */
+/* Reusable card-page snapshots (300 DPI PNG saved into user uploads)  */
+/* ------------------------------------------------------------------ */
+
+export async function renderSurfaceSnapshot(
+  project: CardProject,
+  surfaceId: SurfaceId,
+  mode: CardSnapshotMode,
+  owner: JobOwner,
+): Promise<{ ref: string; name: string; width: number; height: number }> {
+  if (!project.surfaces.some((s) => s.id === surfaceId)) {
+    throw httpError(400, `Surface "${surfaceId}" does not exist on this card`);
+  }
+  const { project: prepared, crop } = prepareCardSurfaceSnapshot(project, surfaceId, mode);
+  if (mode === 'photos-only' && !crop) {
+    throw httpError(400, 'That page has no photos to extract.');
+  }
+
+  const dpi = 300;
+  const pages = buildRenderPages(prepared.format, { surfaces: [surfaceId], includeBleed: false, cropMarks: false, layout: 'panels' });
+  let finalBuf: Buffer = Buffer.alloc(0);
+  let width = 0;
+  let height = 0;
+
+  await withRender({ project: prepared, pages, dpi, images: 'print' }, owner, 'snapshot', async (s) => {
+    const rawPng = await s.screenshot(0);
+    let img = sharp(rawPng);
+    if (crop) {
+      const meta = await img.metadata();
+      const fullW = meta.width ?? Math.round(prepared.format.widthIn * dpi);
+      const fullH = meta.height ?? Math.round(prepared.format.heightIn * dpi);
+      const left = Math.max(0, Math.min(fullW - 1, Math.round((crop.x / prepared.format.widthIn) * fullW)));
+      const top = Math.max(0, Math.min(fullH - 1, Math.round((crop.y / prepared.format.heightIn) * fullH)));
+      const w = Math.max(1, Math.min(fullW - left, Math.round((crop.w / prepared.format.widthIn) * fullW)));
+      const h = Math.max(1, Math.min(fullH - top, Math.round((crop.h / prepared.format.heightIn) * fullH)));
+      img = sharp(rawPng).extract({ left, top, width: w, height: h });
+    }
+    const encoded = await img
+      .withMetadata({ density: dpi })
+      .withIccProfile('srgb')
+      .png({ compressionLevel: 6, adaptiveFiltering: true })
+      .toBuffer();
+    finalBuf = scrubImage(encoded, dpi);
+    const outMeta = await sharp(finalBuf).metadata();
+    width = outMeta.width ?? 0;
+    height = outMeta.height ?? 0;
+  });
+
+  const subDir = 'card-snapshots';
+  const dir = path.join(userUploadsDir(owner.userId), subDir);
+  await ensureDir(dir);
+  const slug = slugify(project.name || 'card', 36) || 'card';
+  const fileName = `${slug}_${surfaceId}_${mode}_${uid('snap')}.png`;
+  const abs = path.join(dir, fileName);
+  await writeFileAtomic(abs, finalBuf);
+
+  const modeSuffix = mode === 'no-decor' ? ' (no text)' : mode === 'photos-only' ? ' (photos only)' : '';
+  const name = `${project.name || 'Card'} — ${SURFACE_INFO[surfaceId].label}${modeSuffix}.png`;
+  return { ref: `upload:${subDir}/${fileName}`, name, width, height };
 }

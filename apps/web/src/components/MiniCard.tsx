@@ -1,6 +1,6 @@
 import { memo, useMemo } from 'react';
 import clsx from 'clsx';
-import { getBuiltinOrnament, getOccasion, type CardProject, type Surface } from '@homecard/shared';
+import { getBuiltinOrnament, getOccasion, type CardProject, type RectIn, type Surface } from '@homecard/shared';
 import { useAssets } from '@/lib/assets';
 import { CardSurface, RenderEnvContext, type RenderEnv } from '@/render/CardSurface';
 
@@ -15,6 +15,7 @@ export const MiniCard = memo(function MiniCard({
   surface,
   width,
   height,
+  crop,
   className,
   showEmptySlots = true,
   shadow = true,
@@ -24,21 +25,26 @@ export const MiniCard = memo(function MiniCard({
   /** Box to fit into (px). The card keeps its aspect ratio. */
   width: number;
   height?: number;
+  /** Optional crop box in card inches (used when previewing "Photos only" card snapshots). */
+  crop?: RectIn | null;
   className?: string;
   showEmptySlots?: boolean;
   shadow?: boolean;
 }) {
   const packs = useAssets((s) => s.packs);
   const f = project.format;
-  const cw = f.widthIn * PX, ch = f.heightIn * PX;
-  const scale = Math.min(width / cw, height ? height / ch : Infinity);
+  const viewW = (crop ? crop.w : f.widthIn) * PX;
+  const viewH = (crop ? crop.h : f.heightIn) * PX;
+  const scale = Math.min(width / viewW, height ? height / viewH : Infinity);
+  const offsetX = crop ? -crop.x * PX * scale : 0;
+  const offsetY = crop ? -crop.y * PX * scale : 0;
   const env = useMemo<RenderEnv>(() => ({ mode: 'editor', dpi: 96, showEmptySlots }), [showEmptySlots]);
   return (
     <div
       className={clsx('relative shrink-0 overflow-hidden bg-white', shadow && 'shadow-card', className)}
-      style={{ width: Math.round(cw * scale), height: Math.round(ch * scale) }}
+      style={{ width: Math.max(1, Math.round(viewW * scale)), height: Math.max(1, Math.round(viewH * scale)) }}
     >
-      <div style={{ position: 'absolute', left: 0, top: 0, transform: `scale(${scale})`, transformOrigin: '0 0', pointerEvents: 'none' }}>
+      <div style={{ position: 'absolute', left: offsetX, top: offsetY, transform: `scale(${scale})`, transformOrigin: '0 0', pointerEvents: 'none' }}>
         <RenderEnvContext.Provider value={env}>
           <CardSurface project={project} surface={surface} packs={packs} />
         </RenderEnvContext.Provider>

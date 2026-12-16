@@ -1,16 +1,38 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import clsx from 'clsx';
-import { ArrowUpDown, CalendarDays, Check, ChevronLeft, Folder, Heart, Images, Search, Settings2, Sparkles, Star, Upload, Users, X } from 'lucide-react';
-import { ALBUM_SORTS, nameMatches, sortAlbums, type AlbumSort, type ImmichAlbum, type ImmichPerson, type ImmichStatus, type LibraryListing, type PhotoItem, type PhotoPage, type TimelineBucket } from '@homecard/shared';
-import { Dropzone, Empty, Modal, Spinner } from '@/components/ui';
+import { ArrowUpDown, CalendarDays, Check, ChevronLeft, Folder, Heart, Images, Layers, Search, Settings2, Sparkles, Star, Upload, Users, X } from 'lucide-react';
+import {
+  ALBUM_SORTS,
+  getOccasion,
+  nameMatches,
+  prepareCardSurfaceSnapshot,
+  sortAlbums,
+  SURFACE_INFO,
+  surfacePhotosBounds,
+  type AlbumSort,
+  type CardProject,
+  type CardSnapshotMode,
+  type ImmichAlbum,
+  type ImmichPerson,
+  type ImmichStatus,
+  type LibraryListing,
+  type PhotoItem,
+  type PhotoPage,
+  type ProjectSummary,
+  type SurfaceId,
+  type TimelineBucket,
+} from '@homecard/shared';
+import { MiniCard, OccasionGlyph } from '@/components/MiniCard';
+import { Dropzone, Empty, Modal, Segmented, Spinner } from '@/components/ui';
 import { addPhotosAndFill, addToTray, placeIntoFrame, resolvePhotos } from '@/lib/actions';
 import { api, enc, onServerEvent, upload } from '@/lib/api';
 import { thumbUrl } from '@/lib/image';
-import { useEditor } from '@/store/editor';
+import { useMeasure } from '@/lib/units';
+import { useEditor, useProject } from '@/store/editor';
 import { usePickerPrefs } from '@/store/pickerPrefs';
-import { useUi } from '@/store/ui';
+import { useUi, type PickerSource } from '@/store/ui';
 
-type Source = 'immich' | 'library' | 'upload';
+type Source = PickerSource;
 type ImmichView =
   | { kind: 'home' }
   | { kind: 'album'; album: ImmichAlbum }
@@ -25,16 +47,19 @@ export function PhotoPicker() {
   const [source, setSource] = useState<Source>('immich');
   const [immich, setImmich] = useState<ImmichStatus | null>(null);
   const [selected, setSelected] = useState<Map<string, PhotoItem>>(new Map());
+  const [cardChoice, setCardChoice] = useState<{ projectId: string; name: string; surface: SurfaceId; mode: CardSnapshotMode; valid: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     if (!picker) return;
     setSelected(new Map());
+    setCardChoice(null);
+    if (picker.source) setSource(picker.source);
     api
       .get<ImmichStatus>('/api/immich/status')
       .then((s) => {
         setImmich(s);
-        if (!s.configured) setSource((cur) => (cur === 'immich' ? 'library' : cur));
+        if (!s.configured && !picker.source) setSource((cur) => (cur === 'immich' ? 'library' : cur));
       })
       .catch(() => setImmich({ ok: false, configured: false }));
   }, [picker]);
@@ -80,25 +105,82 @@ export function PhotoPicker() {
     }
   };
 
+  const confirmCard = async () => {
+    if (!cardChoice || !cardChoice.valid || !picker) return;
+    setBusy(true);
+    try {
+      const snap = await api.post<{ ref: string; name: string; width: number; height: number }>(
+        `/api/projects/${enc(cardChoice.projectId)}/snapshot-image`,
+        { surface: cardChoice.surface, mode: cardChoice.mode },
+      );
+      const recs = await resolvePhotos([{ ref: snap.ref }]);
+      if (!recs.length) return;
+      const rec = { ...recs[0], name: snap.name };
+      const ed = useEditor.getState();
+      if (picker.elementId) {
+        placeIntoFrame(ed.surfaceId, picker.elementId, rec);
+        addToTray([rec]);
+        useUi.getState().toast('Card page rendered at 300 DPI and placed in frame.', 'ok');
+      } else {
+        const placed = addPhotosAndFill([rec]);
+        useUi
+          .getState()
+          .toast(
+            placed
+              ? 'Card page rendered at 300 DPI and placed in an empty frame.'
+              : 'Card page rendered at 300 DPI and added to your photo tray.',
+            'ok',
+          );
+      }
+      close();
+    } catch (err: any) {
+      useUi.getState().toast(err.message, 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   if (!picker) return null;
+  const isCardSource = source === 'cards';
   return (
     <Modal
       open
       onClose={close}
       width="max-w-6xl"
       bodyClass="p-0"
-      title={picker.elementId ? 'Choose a photo for this frame' : 'Add photos to your card'}
-      subtitle="Thumbnails come from your library; the full-resolution original is fetched only when you export."
+      title={picker.elementId ? 'Choose a photo or card page for this frame' : 'Add photos or a past card'}
+      subtitle={
+        isCardSource
+          ? 'Reuse any page from a saved HomeCard — rendered at 300 DPI with all your HomeCard edits and Photo Polish intact.'
+          : 'Thumbnails come from your library; the full-resolution original is fetched only when you export.'
+      }
       footer={
         <>
-          <span className="mr-auto text-[13px] text-ink-3">{selected.size ? `${selected.size} selected` : multiple ? 'Click photos to select several' : 'Click a photo to choose it'}</span>
+          <span className="mr-auto text-[13px] text-ink-3">
+            {isCardSource
+              ? cardChoice
+                ? `${cardChoice.name} · ${SURFACE_INFO[cardChoice.surface].label}`
+                : 'Pick a saved card and page to add'
+              : selected.size
+                ? `${selected.size} selected`
+                : multiple
+                  ? 'Click photos to select several'
+                  : 'Click a photo to choose it'}
+          </span>
           <button className="btn" onClick={close}>
             Cancel
           </button>
-          <button className="btn btn-primary" disabled={!selected.size || busy} onClick={() => confirm()}>
-            {busy ? <Spinner size={14} className="text-white" /> : <Check size={15} />}
-            {picker.elementId ? 'Use photo' : `Add ${selected.size || ''} photo${selected.size === 1 ? '' : 's'}`}
-          </button>
+          {isCardSource ? (
+            <button className="btn btn-primary" disabled={!cardChoice?.valid || busy} onClick={confirmCard}>
+              {busy ? <Spinner size={14} className="text-white" /> : <Check size={15} />}
+              {busy ? 'Rendering 300 DPI…' : picker.elementId ? 'Use card page' : 'Add card page'}
+            </button>
+          ) : (
+            <button className="btn btn-primary" disabled={!selected.size || busy} onClick={() => confirm()}>
+              {busy ? <Spinner size={14} className="text-white" /> : <Check size={15} />}
+              {picker.elementId ? 'Use photo' : `Add ${selected.size || ''} photo${selected.size === 1 ? '' : 's'}`}
+            </button>
+          )}
         </>
       }
     >
@@ -106,11 +188,13 @@ export function PhotoPicker() {
         <nav className="w-48 shrink-0 space-y-1 border-r border-line bg-paper-2/60 p-3">
           <SourceBtn icon={<Images size={16} />} active={source === 'immich'} onClick={() => setSource('immich')} label="Immich" badge={immich?.configured ? (immich.ok ? 'connected' : 'error') : 'not set up'} />
           <SourceBtn icon={<Folder size={16} />} active={source === 'library'} onClick={() => setSource('library')} label="Photo folder" badge="/data/photos" />
+          <SourceBtn icon={<Layers size={16} />} active={source === 'cards'} onClick={() => setSource('cards')} label="Past cards" badge="from your cards" />
           <SourceBtn icon={<Upload size={16} />} active={source === 'upload'} onClick={() => setSource('upload')} label="Upload" badge="from this device" />
         </nav>
         <div className="min-w-0 flex-1">
           {source === 'immich' && <ImmichBrowser status={immich} selected={selected} onToggle={toggle} onPick={(i) => !multiple && confirm([i])} />}
           {source === 'library' && <LibraryBrowser selected={selected} onToggle={toggle} onPick={(i) => !multiple && confirm([i])} />}
+          {source === 'cards' && <PastCardsPane onChange={setCardChoice} />}
           {source === 'upload' && <UploadPane onUploaded={(items) => (multiple ? setSelected(new Map(items.map((i) => [i.ref, i]))) : confirm(items.slice(0, 1)))} />}
         </div>
       </div>
@@ -587,6 +671,276 @@ function UploadPane({ onUploaded }: { onUploaded: (items: PhotoItem[]) => void }
           ))}
         </div>
       )}
+    </div>
+  );
+}
+
+/* ---------------- Past cards (#22) ---------------- */
+
+function PastCardsPane({
+  onChange,
+}: {
+  onChange: (choice: { projectId: string; name: string; surface: SurfaceId; mode: CardSnapshotMode; valid: boolean } | null) => void;
+}) {
+  const currentProject = useProject();
+  const { dims } = useMeasure();
+  const [projects, setProjects] = useState<ProjectSummary[] | null>(null);
+  const [query, setQuery] = useState('');
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [detail, setDetail] = useState<CardProject | null>(null);
+  const [loadingDetail, setLoadingDetail] = useState(false);
+  const [surfaceId, setSurfaceId] = useState<SurfaceId>('front');
+  const [mode, setMode] = useState<CardSnapshotMode>('full');
+  const [error, setError] = useState<string | null>(null);
+  const [brokenThumbs, setBrokenThumbs] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    setError(null);
+    api
+      .get<ProjectSummary[]>('/api/projects')
+      .then((list) => {
+        // Show other saved cards ahead of the currently open card so last year's cards sit at the top.
+        const sorted = [...list].sort((a, b) => {
+          const aCur = a.id === currentProject?.id ? 1 : 0;
+          const bCur = b.id === currentProject?.id ? 1 : 0;
+          if (aCur !== bCur) return aCur - bCur;
+          return b.updatedAt.localeCompare(a.updatedAt);
+        });
+        setProjects(sorted);
+        if (sorted[0]) setSelectedId(sorted[0].id);
+      })
+      .catch((e: any) => setError(e.message));
+  }, [currentProject?.id]);
+
+  useEffect(() => {
+    if (!selectedId) {
+      setDetail(null);
+      return;
+    }
+    let cancelled = false;
+    setLoadingDetail(true);
+    setError(null);
+    api
+      .get<CardProject>(`/api/projects/${enc(selectedId)}`)
+      .then((p) => {
+        if (cancelled) return;
+        setDetail(p);
+        setSurfaceId(p.surfaces[0]?.id ?? 'front');
+      })
+      .catch((e: any) => {
+        if (!cancelled) setError(e.message);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingDetail(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedId]);
+
+  const filtered = useMemo(() => {
+    if (!projects) return [];
+    const q = query.trim().toLowerCase();
+    if (!q) return projects;
+    return projects.filter((p) => {
+      const occ = getOccasion(p.occasionId).name.toLowerCase();
+      const yr = new Date(p.createdAt).getFullYear().toString();
+      return p.name.toLowerCase().includes(q) || occ.includes(q) || yr.includes(q);
+    });
+  }, [projects, query]);
+
+  const hasPhotosOnSurface = useMemo(() => {
+    if (!detail) return false;
+    return surfacePhotosBounds(detail, surfaceId) !== null;
+  }, [detail, surfaceId]);
+
+  useEffect(() => {
+    if (mode === 'photos-only' && detail && !hasPhotosOnSurface) {
+      setMode('full');
+    }
+  }, [mode, detail, hasPhotosOnSurface]);
+
+  const preview = useMemo(() => {
+    if (!detail) return null;
+    const { project: prepared, crop } = prepareCardSurfaceSnapshot(detail, surfaceId, mode);
+    const surf = prepared.surfaces.find((s) => s.id === surfaceId) ?? prepared.surfaces[0];
+    return surf ? { project: prepared, surface: surf, crop } : null;
+  }, [detail, surfaceId, mode]);
+
+  useEffect(() => {
+    if (!detail) {
+      onChange(null);
+      return;
+    }
+    const valid = mode !== 'photos-only' || hasPhotosOnSurface;
+    onChange({ projectId: detail.id, name: detail.name, surface: surfaceId, mode, valid });
+  }, [detail, surfaceId, mode, hasPhotosOnSurface, onChange]);
+
+  if (!projects && !error) {
+    return (
+      <div className="flex h-full items-center justify-center">
+        <Spinner />
+      </div>
+    );
+  }
+
+  if (projects && projects.length === 0) {
+    return (
+      <Empty icon={<Layers size={34} />} title="No saved cards yet">
+        Once you have saved cards in HomeCard, you can pick any page from a previous card here and place it onto your current card (for example, last year’s Christmas card on this year’s back).
+      </Empty>
+    );
+  }
+
+  return (
+    <div className="grid h-full grid-cols-[minmax(250px,1fr)_360px]">
+      {/* Card list + search */}
+      <div className="flex min-h-0 flex-col border-r border-line">
+        <div className="border-b border-line p-3">
+          <label className="relative block">
+            <Search size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-3" />
+            <input
+              className="input pl-8"
+              placeholder="Search cards by name, occasion, or year…"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          </label>
+        </div>
+        {error && <div className="m-3 rounded-lg bg-bad-soft p-2.5 text-[13px] text-bad">{error}</div>}
+        <div className="min-h-0 flex-1 overflow-auto p-3">
+          {filtered.length === 0 ? (
+            <div className="py-12 text-center text-[13px] text-ink-3">No cards match “{query}”.</div>
+          ) : (
+            <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))' }}>
+              {filtered.map((p) => {
+                const on = p.id === selectedId;
+                const occ = getOccasion(p.occasionId);
+                const isCur = p.id === currentProject?.id;
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => setSelectedId(p.id)}
+                    className={clsx(
+                      'group flex flex-col overflow-hidden rounded-xl border p-2 text-left transition',
+                      on ? 'border-brand bg-brand-soft/60 ring-1 ring-brand' : 'border-line bg-white hover:border-line-2',
+                    )}
+                  >
+                    <div className="relative flex aspect-[4/3] w-full items-center justify-center overflow-hidden rounded-lg bg-paper-2">
+                      {!brokenThumbs[p.id] ? (
+                        <img
+                          src={`/api/projects/${enc(p.id)}/thumbnail`}
+                          alt=""
+                          loading="lazy"
+                          className="max-h-full max-w-full object-contain shadow-xs"
+                          onError={() => setBrokenThumbs((b) => ({ ...b, [p.id]: true }))}
+                        />
+                      ) : (
+                        <OccasionGlyph occasionId={p.occasionId} size={28} className="text-ink-3" />
+                      )}
+                      {isCur && (
+                        <span className="absolute right-1 top-1 rounded bg-paper/90 px-1.5 py-0.5 text-[10px] font-medium text-ink-2 shadow-xs">
+                          Current
+                        </span>
+                      )}
+                    </div>
+                    <div className="mt-2 truncate text-[13px] font-medium text-ink" title={p.name}>
+                      {p.name}
+                    </div>
+                    <div className="truncate text-[11px] text-ink-3">
+                      {occ.name} · {dims(p.format.widthIn, p.format.heightIn)}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Selected card page + mode preview */}
+      <div className="flex min-h-0 flex-col overflow-auto bg-paper-2/40 p-4">
+        {loadingDetail ? (
+          <div className="flex flex-1 items-center justify-center">
+            <Spinner />
+          </div>
+        ) : detail && preview ? (
+          <div className="space-y-4">
+            <div>
+              <div className="truncate font-medium text-ink" title={detail.name}>
+                {detail.name}
+              </div>
+              <div className="text-xs text-ink-3">
+                {getOccasion(detail.occasionId).name} · {dims(detail.format.widthIn, detail.format.heightIn)} {detail.format.fold}
+              </div>
+            </div>
+
+            <div>
+              <div className="label">Card page</div>
+              <div className="flex flex-wrap gap-1">
+                {detail.surfaces.map((s) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => setSurfaceId(s.id)}
+                    className={clsx('chip', s.id === surfaceId && 'chip-on')}
+                  >
+                    {SURFACE_INFO[s.id].label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <div className="label">What to include</div>
+              <Segmented
+                size="sm"
+                value={mode}
+                onChange={(v) => setMode(v as CardSnapshotMode)}
+                options={[
+                  { value: 'full', label: 'Full card', title: 'Complete card page including text, borders, and ornaments' },
+                  { value: 'no-decor', label: 'No text', title: 'Card background and photo layout, hiding text and decorative elements' },
+                  {
+                    value: 'photos-only',
+                    label: 'Photos only',
+                    disabled: !hasPhotosOnSurface,
+                    title: hasPhotosOnSurface
+                      ? 'Tight crop of just the photo(s) with all HomeCard Photo Polish and framing edits intact'
+                      : 'This page has no photos yet',
+                  },
+                ]}
+              />
+              <p className="mt-1.5 text-[11px] leading-snug text-ink-3">
+                {mode === 'full'
+                  ? 'Captures the finished card page exactly as designed — ideal for a past-years timeline.'
+                  : mode === 'no-decor'
+                    ? 'Hides text, ornaments, borders, and scrims while keeping the card background and photo layout.'
+                    : 'Crops tightly to just the photo(s) on this page, preserving all Photo Polish, crops, and turns.'}
+              </p>
+            </div>
+
+            <div className="flex min-h-[240px] items-center justify-center rounded-xl border border-line bg-paper-3/60 p-4">
+              <MiniCard
+                project={preview.project}
+                surface={preview.surface}
+                crop={preview.crop}
+                width={260}
+                height={240}
+                showEmptySlots={false}
+              />
+            </div>
+
+            <p className="text-[11px] leading-snug text-ink-3">
+              Saved as a crisp 300 DPI snapshot in your private uploads so this card keeps working even if you later edit or delete the original card.
+            </p>
+          </div>
+        ) : (
+          <div className="flex flex-1 items-center justify-center text-center text-[13px] text-ink-3">
+            Select a card on the left to pick a page and preview it.
+          </div>
+        )}
+      </div>
     </div>
   );
 }
