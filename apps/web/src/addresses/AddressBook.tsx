@@ -1,7 +1,17 @@
 import { useEffect, useMemo, useState } from 'react';
 import clsx from 'clsx';
-import { ArrowLeft, ArrowRightLeft, BookUser, Download, FolderPlus, Lock, Mail, Pencil, Plus, Search, Trash2, Upload, Users, X } from 'lucide-react';
-import { formatAddressLines, recipientMatches, type AddressBookDto, type AddressScope, type Recipient, type RecipientInput } from '@homecard/shared';
+import { ArrowLeft, ArrowRightLeft, BookUser, Check, ChevronLeft, ChevronRight, Download, FolderPlus, Lock, Mail, Pencil, Plus, Search, Trash2, Upload, Users, X } from 'lucide-react';
+import {
+  formatAddressLines,
+  recipientMatches,
+  type AddressBookDto,
+  type AddressScope,
+  type AddressTrackingDto,
+  type AddressYearStatus,
+  type Recipient,
+  type RecipientInput,
+  type TrackingFilter,
+} from '@homecard/shared';
 import { UserMenu } from '@/components/UserMenu';
 import { Empty, Segmented, Spinner } from '@/components/ui';
 import { api } from '@/lib/api';
@@ -19,6 +29,9 @@ export function AddressBook() {
   const ui = useUi();
   const [scope, setScope] = useState<AddressScope>('personal');
   const [book, setBook] = useState<AddressBookDto | null>(null);
+  const [year, setYear] = useState<number>(() => new Date().getFullYear());
+  const [tracking, setTracking] = useState<Record<string, AddressYearStatus>>({});
+  const [trackingFilter, setTrackingFilter] = useState<TrackingFilter>('all');
   const [query, setQuery] = useState('');
   const [group, setGroup] = useState<string | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -36,13 +49,51 @@ export function AddressBook() {
       },
       (e) => ui.toast(e.message, 'error'),
     );
+  const loadTracking = (targetYear: number = year, targetScope: AddressScope = scope) =>
+    api.get<AddressTrackingDto>(`/api/addresses/tracking?year=${targetYear}&scope=${targetScope}`).then(
+      (dto) => setTracking(dto.entries),
+      (e) => ui.toast(e.message, 'error'),
+    );
+
   useEffect(() => {
     setBook(null);
     setSelected(new Set());
     setGroup(null);
+    setTrackingFilter('all');
     void load(scope);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scope]);
+
+  useEffect(() => {
+    void loadTracking(year, scope);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [year, scope]);
+
+  const setStatusBatch = async (updates: Array<{ recipientId: string; sent?: boolean; received?: boolean }>, toastText?: string) => {
+    if (!updates.length) return;
+    // Optimistic update
+    setTracking((prev) => {
+      const next = { ...prev };
+      for (const u of updates) {
+        const cur = next[u.recipientId] ?? { sent: false, received: false };
+        const merged: AddressYearStatus = {
+          sent: u.sent !== undefined ? u.sent : cur.sent,
+          received: u.received !== undefined ? u.received : cur.received,
+        };
+        if (merged.sent || merged.received) next[u.recipientId] = merged;
+        else delete next[u.recipientId];
+      }
+      return next;
+    });
+    try {
+      const dto = await api.put<AddressTrackingDto>('/api/addresses/tracking/batch', { year, scope, updates });
+      setTracking(dto.entries);
+      if (toastText) ui.toast(toastText, 'ok');
+    } catch (e: any) {
+      void loadTracking(year, scope);
+      ui.toast(e.message, 'error');
+    }
+  };
 
   const all = book?.recipients ?? [];
   const groups = useMemo(() => {
@@ -57,11 +108,29 @@ export function AddressBook() {
     return [...counts.values()].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
   }, [all]);
   const activeGroup = group && groups.some((g) => g.name.toLowerCase() === group.toLowerCase()) ? group : null;
+  const trackingCounts = useMemo(() => {
+    let sent = 0;
+    let received = 0;
+    for (const r of all) {
+      const st = tracking[r.id];
+      if (st?.sent) sent++;
+      if (st?.received) received++;
+    }
+    return { sent, notSent: all.length - sent, received };
+  }, [all, tracking]);
+
   const visible = useMemo(
-    () => all.filter((r) => (!activeGroup || r.groups.some((g) => g.toLowerCase() === activeGroup.toLowerCase())) && recipientMatches(r, query)),
-    [all, activeGroup, query],
+    () =>
+      all.filter((r) => {
+        if (activeGroup && !r.groups.some((g) => g.toLowerCase() === activeGroup.toLowerCase())) return false;
+        const st = tracking[r.id];
+        if (trackingFilter === 'not-sent' && st?.sent) return false;
+        if (trackingFilter === 'received' && !st?.received) return false;
+        return recipientMatches(r, query);
+      }),
+    [all, activeGroup, tracking, trackingFilter, query],
   );
-  useEffect(() => setShown(PAGE), [query, activeGroup]);
+  useEffect(() => setShown(PAGE), [query, activeGroup, trackingFilter, year]);
 
   const allVisibleSelected = visible.length > 0 && visible.every((r) => selected.has(r.id));
   const toggle = (id: string) =>
@@ -198,11 +267,52 @@ export function AddressBook() {
                     {g.name} <span className="text-ink-3">{g.n}</span>
                   </button>
                 ))}
+                <span className="mx-1 h-4 w-px bg-line" aria-hidden="true" />
+                <button
+                  className={clsx('chip', trackingFilter === 'not-sent' && 'chip-on')}
+                  onClick={() => setTrackingFilter((f) => (f === 'not-sent' ? 'all' : 'not-sent'))}
+                  title={`Households not marked Sent in ${year}`}
+                >
+                  Not sent <span className="text-ink-3">{trackingCounts.notSent}</span>
+                </button>
+                <button
+                  className={clsx('chip', trackingFilter === 'received' && 'chip-on')}
+                  onClick={() => setTrackingFilter((f) => (f === 'received' ? 'all' : 'received'))}
+                  title={`Households marked Received in ${year}`}
+                >
+                  Received <span className="text-ink-3">{trackingCounts.received}</span>
+                </button>
               </div>
               <div className="flex-1" />
-              <span className="text-[13px] text-ink-3">
-                {visible.length === all.length ? `${all.length} ${all.length === 1 ? 'address' : 'addresses'}` : `${visible.length} of ${all.length}`}
-              </span>
+              <div className="flex items-center gap-2">
+                <div className="inline-flex items-center rounded-lg border border-line bg-white text-[13px]" aria-label="Tracking year">
+                  <button
+                    type="button"
+                    className="icon-btn h-7 w-7 rounded-r-none"
+                    onClick={() => setYear((y) => Math.max(2000, y - 1))}
+                    aria-label="Previous year"
+                    title="Previous year"
+                  >
+                    <ChevronLeft size={14} />
+                  </button>
+                  <span className="min-w-[48px] text-center font-medium tabular-nums text-ink">{year}</span>
+                  <button
+                    type="button"
+                    className="icon-btn h-7 w-7 rounded-l-none"
+                    onClick={() => setYear((y) => Math.min(2100, y + 1))}
+                    aria-label="Next year"
+                    title="Next year"
+                  >
+                    <ChevronRight size={14} />
+                  </button>
+                </div>
+                <span className="text-[12px] tabular-nums text-ink-3" title={`${trackingCounts.sent} sent, ${trackingCounts.received} received in ${year}`}>
+                  {trackingCounts.sent}/{all.length} sent
+                </span>
+                <span className="text-[13px] text-ink-3">
+                  {visible.length === all.length ? `${all.length} ${all.length === 1 ? 'address' : 'addresses'}` : `${visible.length} of ${all.length}`}
+                </span>
+              </div>
             </div>
 
             <div className="overflow-hidden rounded-xl border border-line bg-white">
@@ -225,13 +335,24 @@ export function AddressBook() {
                     </th>
                     {selected.size > 0 ? (
                       // Actions for the selection take the header's place, so the list doesn't move.
-                      <th colSpan={4} className="px-3 py-1 text-[13px] font-normal normal-case tracking-normal text-ink-2">
+                      <th colSpan={6} className="px-3 py-1 text-[13px] font-normal normal-case tracking-normal text-ink-2">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="font-medium text-brand-2">{selected.size} selected</span>
                           <button className="icon-btn h-6 w-6" onClick={() => setSelected(new Set())} aria-label="Clear selection" title="Clear selection">
                             <X size={14} />
                           </button>
                           <div className="flex-1" />
+                          <button
+                            className="btn btn-sm"
+                            onClick={() =>
+                              void setStatusBatch(
+                                [...selected].map((recipientId) => ({ recipientId, sent: true })),
+                                `Marked ${selected.size} as Sent for ${year}`,
+                              )
+                            }
+                          >
+                            <Check size={14} /> Mark sent ({year})
+                          </button>
                           <form
                             className="flex items-center gap-1.5"
                             onSubmit={(e) => {
@@ -267,6 +388,8 @@ export function AddressBook() {
                         <th className="px-3">Name</th>
                         <th className="px-3">Address</th>
                         <th className="px-3">Groups</th>
+                        <th className="w-16 px-2 text-center" title={`Card sent in ${year}`}>Sent</th>
+                        <th className="w-20 px-2 text-center" title={`Card received in ${year}`}>Received</th>
                         <th className="w-20 px-3" />
                       </>
                     )}
@@ -301,6 +424,34 @@ export function AddressBook() {
                           ))}
                         </div>
                       </td>
+                      <td
+                        className="px-2 py-2.5 text-center align-top"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (e.target === e.currentTarget) void setStatusBatch([{ recipientId: r.id, sent: !(tracking[r.id]?.sent ?? false) }]);
+                        }}
+                      >
+                        <input
+                          type="checkbox"
+                          aria-label={`Sent to ${r.name} in ${year}`}
+                          checked={!!tracking[r.id]?.sent}
+                          onChange={(e) => void setStatusBatch([{ recipientId: r.id, sent: e.target.checked }])}
+                        />
+                      </td>
+                      <td
+                        className="px-2 py-2.5 text-center align-top"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (e.target === e.currentTarget) void setStatusBatch([{ recipientId: r.id, received: !(tracking[r.id]?.received ?? false) }]);
+                        }}
+                      >
+                        <input
+                          type="checkbox"
+                          aria-label={`Received from ${r.name} in ${year}`}
+                          checked={!!tracking[r.id]?.received}
+                          onChange={(e) => void setStatusBatch([{ recipientId: r.id, received: e.target.checked }])}
+                        />
+                      </td>
                       <td className="px-3 py-2 text-right" onClick={(e) => e.stopPropagation()}>
                         <div className="flex justify-end opacity-0 transition group-hover:opacity-100 focus-within:opacity-100">
                           <button className="icon-btn h-7 w-7" onClick={() => setEditing(r)} aria-label={`Edit ${r.name}`} title="Edit">
@@ -323,8 +474,10 @@ export function AddressBook() {
                   ))}
                   {!visible.length && (
                     <tr>
-                      <td colSpan={5} className="px-3 py-10 text-center text-ink-3">
-                        Nothing matches “{query}”{activeGroup ? ` in ${activeGroup}` : ''}.
+                      <td colSpan={7} className="px-3 py-10 text-center text-ink-3">
+                        Nothing matches{query ? ` “${query}”` : ''}
+                        {activeGroup ? ` in ${activeGroup}` : ''}
+                        {trackingFilter === 'not-sent' ? ` (Not sent in ${year})` : trackingFilter === 'received' ? ` (Received in ${year})` : ''}.
                       </td>
                     </tr>
                   )}
@@ -378,6 +531,8 @@ export function AddressBook() {
           selectedIds={[...selected]}
           initialGroup={activeGroup}
           projectId={print || undefined}
+          trackingYear={year}
+          onMarkedSent={() => void loadTracking(year, scope)}
           onClose={() => ui.go({ name: 'addresses' })}
         />
       )}

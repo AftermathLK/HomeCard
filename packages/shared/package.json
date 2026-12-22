@@ -1,6 +1,6 @@
 {
   "name": "@homecard/shared",
-  "version": "0.15.7",
+  "version": "0.15.9",
   "private": true,
   "type": "module",
   "main": "src/index.ts",

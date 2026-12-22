@@ -50,6 +50,31 @@ export interface AddressBookDto {
   max: number;
 }
 
+export interface AddressYearStatus {
+  sent: boolean;
+  received: boolean;
+}
+
+export interface AddressTrackingDto {
+  year: number;
+  /** Keyed by recipientId; entries with both flags false may be omitted. */
+  entries: Record<string, AddressYearStatus>;
+}
+
+export interface AddressTrackingUpdate {
+  recipientId: string;
+  sent?: boolean;
+  received?: boolean;
+}
+
+export type TrackingFilter = 'all' | 'not-sent' | 'received';
+
+/** Clamps a user-supplied tracking year to a sensible calendar year (2000–2100). */
+export function cleanTrackingYear(raw: unknown, fallback = new Date().getFullYear()): number {
+  const n = Math.trunc(Number(raw));
+  return Number.isFinite(n) && n >= 2000 && n <= 2100 ? n : fallback;
+}
+
 export interface RecipientImportResult {
   added: number;
   /** Already in the address book, or in the file twice. */

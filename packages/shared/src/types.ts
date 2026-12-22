@@ -248,6 +248,22 @@ export interface QrCodeElement extends ElementBase {
   quietZone: boolean;
 }
 
+export interface SignatureElement extends ElementBase {
+  type: 'signature';
+  /** Normalized SVG path `d` strings in a 0..1000 × 0..(1000/aspectRatio) viewBox. */
+  paths: string[];
+  /** Width / height ratio of the signature drawing box. */
+  aspectRatio: number;
+  /** Stroke thickness in print points (pt). */
+  strokeWidthPt: number;
+  color: ColorRef;
+  fill: 'color' | 'foil';
+  /** Optional foil preset id when fill === 'foil' (falls back to theme.foilId or 'gold'). */
+  foilId?: string | null;
+  /** Optional friendly label (e.g. "Mom", "Dad"). */
+  label?: string;
+}
+
 export type CardElement =
   | PhotoElement
   | TextElement
@@ -255,7 +271,8 @@ export type CardElement =
   | StickerElement
   | ShapeElement
   | ScrimElement
-  | QrCodeElement;
+  | QrCodeElement
+  | SignatureElement;
 
 export type CardElementType = CardElement['type'];
 

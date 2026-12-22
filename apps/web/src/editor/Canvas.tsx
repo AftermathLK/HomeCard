@@ -272,7 +272,7 @@ export function Canvas() {
       if (!el) return;
       const dX = (e.clientX - g.sx) / k;
       const dY = (e.clientY - g.sy) / k;
-      const keepAspect = (el.type === 'ornament' || el.type === 'sticker' || el.type === 'qr') ? !e.shiftKey : e.shiftKey;
+      const keepAspect = (el.type === 'ornament' || el.type === 'sticker' || el.type === 'qr' || el.type === 'signature') ? !e.shiftKey : e.shiftKey;
       let r = resizeBox(g.start, g.hx, g.hy, dX, dY, keepAspect, 0.1);
       if (!g.start.rotation && !e.altKey && !keepAspect) {
         const lines = snapLines(project.format, surface.elements, new Set([g.id]));

@@ -91,6 +91,7 @@ function ExportDialog({ project }: { project: CardProject }) {
   const [mergeRecipients, setMergeRecipients] = useState<Recipient[]>([]);
   const [mergeMode, setMergeMode] = useState<'off' | 'all' | 'group'>('off');
   const [mergeGroup, setMergeGroup] = useState('');
+  const promptedSentIds = useRef<Set<string>>(new Set());
   const usesMailMerge = useMemo(() => hasMailMergeTokens(project), [project]);
   const set = (patch: Partial<ExportOptions>) => setOpts((o) => ({ ...o, ...patch }));
 
@@ -133,6 +134,29 @@ function ExportDialog({ project }: { project: CardProject }) {
           const list = i < 0 ? [rec, ...s.list] : s.list.map((x, idx) => (idx === i ? rec : x));
           return { list, activeId: s.activeId ?? rec.id };
         });
+        const mergedIds = rec.options.mailMergeRecipientIds;
+        if (rec.status === 'done' && mergedIds && mergedIds.length > 0 && !promptedSentIds.current.has(rec.id)) {
+          promptedSentIds.current.add(rec.id);
+          const yr = new Date().getFullYear();
+          useUi.getState().toast(
+            `Mark ${mergedIds.length === 1 ? 'this household' : `these ${mergedIds.length} households`} as Sent for ${yr}?`,
+            'info',
+            {
+              label: 'Mark sent',
+              run: () => {
+                void api
+                  .put('/api/addresses/tracking/batch', {
+                    year: yr,
+                    updates: mergedIds.map((recipientId) => ({ recipientId, sent: true })),
+                  })
+                  .then(
+                    () => useUi.getState().toast(`Marked ${mergedIds.length} ${mergedIds.length === 1 ? 'household' : 'households'} as Sent for ${yr}.`, 'ok'),
+                    (err: any) => useUi.getState().toast(err.message, 'error'),
+                  );
+              },
+            },
+          );
+        }
       } else if (type === 'export-deleted' && data?.projectId === project.id && typeof data?.id === 'string') {
         setExportsState((s) => removeExportFromHistory(s.list, s.activeId, data.id));
       }

@@ -21,6 +21,7 @@ import {
   Wand2,
 } from 'lucide-react';
 import {
+  BUILTIN_FOILS,
   DPI_GOOD,
   DPI_MIN,
   fontStack,
@@ -40,6 +41,7 @@ import {
   type QrEcc,
   type ScrimElement,
   type ShapeElement,
+  type SignatureElement,
   type TextElement,
   type ThemeColors,
 } from '@homecard/shared';
@@ -100,6 +102,7 @@ export function Inspector() {
       {el.type === 'shape' && <ShapeProps el={el} upd={upd} />}
       {el.type === 'scrim' && <ScrimProps el={el} upd={upd} />}
       {el.type === 'qr' && <QrProps el={el} upd={upd} />}
+      {el.type === 'signature' && <SignatureProps el={el} upd={upd} />}
       <Section title="Position & size">
         <div className="grid grid-cols-2 gap-2">
           <NumField label="X" unit="in" value={el.x} step={0.0625} onChange={(v) => upd({ x: v }, `geo:${el.id}`)} />
@@ -529,6 +532,67 @@ function QrProps({ el, upd }: { el: QrCodeElement; upd: (fn: Partial<QrCodeEleme
         <ColorRefPicker label="Foreground" value={el.fg} onChange={(c, k) => upd({ fg: c }, k)} />
         <div className="mt-2">
           <ColorRefPicker label="Background" value={el.bg} onChange={(c, k) => upd({ bg: c }, k)} />
+        </div>
+      </Section>
+    </>
+  );
+}
+
+function SignatureProps({ el, upd }: { el: SignatureElement; upd: (fn: Partial<SignatureElement>, key?: string | null) => void }) {
+  const project = useProject()!;
+  return (
+    <>
+      <Section title="Signature">
+        <div className="space-y-2.5">
+          <div>
+            <div className="label">Label (optional)</div>
+            <input
+              className="input"
+              placeholder="e.g. Mom, Dad, The Smiths"
+              value={el.label ?? ''}
+              onChange={(e) => upd({ label: e.target.value || undefined }, `sig-lbl:${el.id}`)}
+              maxLength={40}
+            />
+          </div>
+          <NumField
+            label="Stroke"
+            unit="pt"
+            value={el.strokeWidthPt}
+            step={0.2}
+            min={0.4}
+            max={12}
+            onChange={(v) => upd({ strokeWidthPt: v }, `sig-sw:${el.id}`)}
+          />
+          <div>
+            <div className="label">Finish</div>
+            <Segmented
+              size="sm"
+              value={el.fill}
+              onChange={(v) => upd({ fill: v as 'color' | 'foil' }, null)}
+              options={[
+                { value: 'color', label: 'Ink colour' },
+                { value: 'foil', label: 'Metallic foil' },
+              ]}
+            />
+          </div>
+          {el.fill === 'foil' ? (
+            <div>
+              <div className="label">Foil</div>
+              <select
+                className="input"
+                value={el.foilId ?? project.theme.foil ?? 'gold'}
+                onChange={(e) => upd({ foilId: e.target.value }, null)}
+              >
+                {BUILTIN_FOILS.map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {f.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ) : (
+            <ColorRefPicker label="Ink colour" value={el.color} onChange={(c, k) => upd({ color: c }, k)} />
+          )}
         </div>
       </Section>
     </>

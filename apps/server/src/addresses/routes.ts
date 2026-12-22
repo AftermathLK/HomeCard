@@ -7,6 +7,7 @@ import {
   sanitizeMailingOptions,
   sanitizeSender,
   type AddressBookDto,
+  type AddressTrackingDto,
   type Recipient,
   type RecipientImportResult,
   type Theme,
@@ -16,6 +17,7 @@ import { loadProject } from '../projects/store';
 import { audit } from '../security/audit';
 import { renderMailingPdf } from './print';
 import { getAddressSettings, saveAddressSettings, unitsOf, type StoredAddressSettings } from './settings';
+import { getAddressTracking, updateAddressTrackingBatch } from './tracking';
 import {
   createRecipient,
   deleteRecipients,
@@ -141,6 +143,19 @@ export function registerAddressRoutes(app: FastifyInstance) {
   app.put<{ Body: unknown }>('/api/addresses/settings', async (req, reply): Promise<StoredAddressSettings> => {
     noStore(reply);
     return saveAddressSettings(userOf(req).userId, req.body);
+  });
+
+  // Per-year Sent / Received tracking checkboxes (#23).
+  app.get<{ Querystring: { year?: string; scope?: string } }>('/api/addresses/tracking', async (req, reply): Promise<AddressTrackingDto> => {
+    noStore(reply);
+    const scope = req.query?.scope === 'personal' || req.query?.scope === 'household' ? req.query.scope : 'all';
+    return getAddressTracking(userOf(req).userId, req.query?.year, scope);
+  });
+
+  app.put<{ Body: { year?: unknown; updates?: unknown; scope?: string } }>('/api/addresses/tracking/batch', async (req, reply): Promise<AddressTrackingDto> => {
+    noStore(reply);
+    const scope = req.body?.scope === 'personal' || req.body?.scope === 'household' ? req.body.scope : 'all';
+    return updateAddressTrackingBatch(userOf(req).userId, req.body?.year, req.body?.updates, scope);
   });
 
   /**

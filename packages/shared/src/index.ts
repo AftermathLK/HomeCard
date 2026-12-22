@@ -27,3 +27,4 @@ export * from './csv';
 export * from './addresses';
 export * from './mailing';
 export * from './qr';
+export * from './signature';

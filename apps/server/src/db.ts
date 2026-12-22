@@ -160,6 +160,17 @@ const MIGRATIONS: string[] = [
     updated_at       INTEGER NOT NULL
   );
   `,
+  /* 7: yearly Sent / Received tracking checkboxes per address-book scope (AES-256-GCM sealed JSON map) */ `
+  CREATE TABLE address_tracking (
+    owner_id         TEXT NOT NULL,
+    year             INTEGER NOT NULL,
+    data_iv          BLOB NOT NULL,
+    data_ciphertext  BLOB NOT NULL,
+    data_tag         BLOB NOT NULL,
+    updated_at       INTEGER NOT NULL,
+    PRIMARY KEY (owner_id, year)
+  );
+  `,
 ];
 
 function migrate(d: DatabaseSync) {

@@ -73,6 +73,8 @@ export function MailingStudio({
   selectedIds,
   initialGroup,
   projectId,
+  trackingYear,
+  onMarkedSent,
   onClose,
 }: {
   recipients: Recipient[];
@@ -80,6 +82,8 @@ export function MailingStudio({
   initialGroup: string | null;
   /** Opened from a card: match its fonts and colours and pick its envelope. */
   projectId?: string;
+  trackingYear?: number;
+  onMarkedSent?: () => void;
   onClose: () => void;
 }) {
   const ui = useUi();
@@ -205,6 +209,31 @@ export function MailingStudio({
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 60_000);
       ui.toast(`Downloaded ${layout.fileName} (${plural(n, 'page')}). Print it at 100% (“Actual size”), not “Fit to page”.`, 'ok');
+      if (options.kind !== 'return-labels' && chosen.length > 0) {
+        const idsToMark = chosen.map((r) => r.id);
+        const yr = trackingYear ?? new Date().getFullYear();
+        ui.toast(
+          `Mark ${idsToMark.length === 1 ? 'this household' : `these ${idsToMark.length} households`} as Sent for ${yr}?`,
+          'info',
+          {
+            label: 'Mark sent',
+            run: () => {
+              void api
+                .put('/api/addresses/tracking/batch', {
+                  year: yr,
+                  updates: idsToMark.map((recipientId) => ({ recipientId, sent: true })),
+                })
+                .then(
+                  () => {
+                    onMarkedSent?.();
+                    ui.toast(`Marked ${plural(idsToMark.length, 'household')} as Sent for ${yr}.`, 'ok');
+                  },
+                  (err: any) => ui.toast(err.message, 'error'),
+                );
+            },
+          },
+        );
+      }
       if (over) ui.toast(`${plural(over, 'address is', 'addresses are')} too long to fit, even wrapped at half size, and will be cut off. Try a bigger label or shorter lines.`, 'error');
     } catch (e: any) {
       ui.toast(e.message, 'error');

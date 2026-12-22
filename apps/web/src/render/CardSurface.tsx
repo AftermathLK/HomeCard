@@ -16,9 +16,11 @@ import {
   effectiveAdjustments,
   encodeQr,
   fitTextSize,
+  foilGradientStops,
   fontStack,
   getBuiltinOrnament,
   imageBox,
+  isSafeSvgPath,
   maskPath,
   orientedFill,
   parsePackAssetRef,
@@ -28,6 +30,7 @@ import {
   qrSvgPath,
   resolveColor,
   resolveTokens,
+  SIGNATURE_VIEWBOX_W,
   straightenAngle,
   surfaceTheme,
   textFont,
@@ -43,6 +46,7 @@ import {
   type ResolvedStylePack,
   type ScrimElement,
   type ShapeElement,
+  type SignatureElement,
   type StickerElement,
   type Surface,
   type SurfaceBackground as SurfaceBackgroundSpec,
@@ -214,6 +218,8 @@ const ElementView = memo(function ElementView({ el, project, packs }: { el: Card
       return <ScrimView el={el} theme={project.theme} />;
     case 'qr':
       return <QrView el={el} theme={project.theme} />;
+    case 'signature':
+      return <SignatureView el={el} theme={project.theme} />;
     default:
       return null;
   }
@@ -661,6 +667,61 @@ function QrView({ el, theme }: { el: QrCodeElement; theme: Theme }) {
           {caption}
         </div>
       )}
+    </div>
+  );
+}
+
+/* ---------------------------- Signature ---------------------------- */
+
+function SignatureView({ el, theme }: { el: SignatureElement; theme: Theme }) {
+  const gradId = useId();
+  const safePaths = useMemo(() => el.paths.filter(isSafeSvgPath), [el.paths]);
+  const ar = Math.max(0.4, Math.min(8, el.aspectRatio || 2.5));
+  const vbW = SIGNATURE_VIEWBOX_W;
+  const vbH = Math.max(125, Math.round(vbW / ar));
+  const strokeWidthVb = Math.max(1.5, Math.min(180, ((el.strokeWidthPt || 2) / 72 / Math.max(0.1, el.w)) * vbW));
+  const foil = el.fill === 'foil' ? BUILTIN_FOILS.find((f) => f.id === (el.foilId ?? theme.foil ?? 'gold')) ?? BUILTIN_FOILS[0] : null;
+  const stops = useMemo(() => (foil ? foilGradientStops(foil.gradient) : []), [foil]);
+  const stroke = foil ? `url(#${gradId})` : resolveColor(el.color, theme, '#1b1a18');
+
+  return (
+    <div
+      data-el={el.id}
+      data-type="signature"
+      style={{
+        ...baseStyle(el),
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        overflow: 'visible',
+      }}
+    >
+      <svg
+        viewBox={`0 0 ${vbW} ${vbH}`}
+        preserveAspectRatio="xMidYMid meet"
+        style={{ width: '100%', height: '100%', display: 'block', overflow: 'visible' }}
+      >
+        {foil && (
+          <defs>
+            <linearGradient id={gradId} x1="0%" y1="0%" x2="100%" y2="100%">
+              {stops.map((s, i) => (
+                <stop key={i} offset={s.offset} stopColor={s.color} />
+              ))}
+            </linearGradient>
+          </defs>
+        )}
+        {safePaths.map((d, i) => (
+          <path
+            key={i}
+            d={d}
+            fill="none"
+            stroke={stroke}
+            strokeWidth={strokeWidthVb}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        ))}
+      </svg>
     </div>
   );
 }

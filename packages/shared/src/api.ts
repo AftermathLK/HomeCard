@@ -29,6 +29,15 @@ export interface HomePrinterPrefs {
   backNudgeYMm?: number;
 }
 
+export interface SavedSignature {
+  id: string;
+  name: string;
+  paths: string[];
+  aspectRatio: number;
+  strokeWidthPt: number;
+  createdAt: string;
+}
+
 export interface UserPrefs {
   defaultVendorId?: string;
   /** Show and type measurements in inches or millimetres (unset: from the browser's region). */
@@ -39,6 +48,8 @@ export interface UserPrefs {
   savedSizes?: SavedCardSize[];
   /** Saved defaults for Home Printer Sheet (N-up) PDF exports. */
   homePrinter?: HomePrinterPrefs;
+  /** Named handwritten vector signatures saved for one-click reuse across cards (#20). */
+  savedSignatures?: SavedSignature[];
 }
 
 export interface SessionUser {

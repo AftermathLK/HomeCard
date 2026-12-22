@@ -108,6 +108,7 @@ export function markLogin(id: string) {
 }
 
 export function deleteUserRow(id: string) {
+  run('DELETE FROM address_tracking WHERE owner_id = ?', id);
   run('DELETE FROM users WHERE id = ?', id);
 }
 

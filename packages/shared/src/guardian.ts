@@ -2,7 +2,7 @@
  * Print Guardian — pre-flight rules that catch bad prints before they happen.
  * Pure function: the editor supplies DOM measurements (text ink bounds, overflow, contrast samples).
  */
-import { contrastRatio, resolveColor } from './color';
+import { BUILTIN_FOILS, contrastRatio, resolveColor } from './color';
 import { effectiveDpi, facesOnCard, orientedFill, significantFaces } from './crop';
 import { SURFACE_INFO, safeRect, trimRect, type RectIn } from './formats';
 import { photoContentBox } from './geometry';
@@ -304,6 +304,37 @@ export function runGuardian(project: CardProject, input: GuardianInput): Guardia
             check: 'contrast', severity: qrCr < 3 ? 'error' : 'warn', surfaceId: s.id, elementId: el.id,
             title: `Low QR code contrast on the ${label} (${qrCr.toFixed(1)}:1)`,
             detail: 'QR codes scan best with dark squares on a light background (at least 4.5:1 contrast).',
+          });
+        }
+      } else if (el.type === 'signature') {
+        const box = { x: el.x, y: el.y, w: el.w, h: el.h };
+        if (!inside(trim, box, 0.01)) {
+          add({
+            check: 'safe-zone', severity: 'error', surfaceId: s.id, elementId: el.id,
+            title: `Signature runs past the trim on the ${label}`,
+            detail: 'Part of the signature will be cut off when trimmed. Move it inward.',
+            fix: 'move-inside',
+          });
+        } else if (!inside(safe, box, 0.01)) {
+          add({
+            check: 'safe-zone', severity: 'warn', surfaceId: s.id, elementId: el.id,
+            title: `Signature is inside the ${f.safeIn}" danger zone on the ${label}`,
+            detail: 'Keep signatures inside the dashed safe line so trimming never clips a stroke.',
+            fix: 'move-inside',
+          });
+        }
+        const sTheme = surfaceTheme(project, s);
+        const bgHex = resolveColor(s.background.color, sTheme, '#ffffff');
+        const inkHex =
+          el.fill === 'foil'
+            ? (BUILTIN_FOILS.find((fl) => fl.id === (el.foilId ?? sTheme.foil ?? 'gold')) ?? BUILTIN_FOILS[0]).mid
+            : resolveColor(el.color, sTheme, '#111111');
+        const sigCr = contrastRatio(inkHex, bgHex);
+        if (sigCr < 3) {
+          add({
+            check: 'contrast', severity: sigCr < 1.8 ? 'error' : 'warn', surfaceId: s.id, elementId: el.id,
+            title: `Low signature contrast on the ${label} (${sigCr.toFixed(1)}:1)`,
+            detail: 'Pick a darker or lighter ink colour (or foil) so the handwritten signature prints clearly.',
           });
         }
       }

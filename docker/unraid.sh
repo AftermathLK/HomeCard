@@ -9,6 +9,8 @@
 # Run it from the folder you build in (e.g. /mnt/user/appdata/homecard-src). Settings come from
 # .env in that folder; it is created on the first run with a new APP_ENCRYPTION_KEY. Host-side
 # settings in .env:
+#   HOMECARD_GIT_URL git remote to pull before building, e.g. a local Forgejo repo
+#                    (optional; uses HOMECARD_GIT_BRANCH, default main; leaves .env & homecard-data/ untouched)
 #   HOMECARD_SOURCE  folder to copy the source from before building, e.g. a Nextcloud-synced copy
 #                    (optional; the copy replaces everything here except .env and homecard-data/)
 #   HOMECARD_DATA    where HomeCard keeps its data      (default /mnt/user/appdata/homecard)
@@ -115,12 +117,31 @@ check_not_mirrored() {
   esac
 }
 
-# Copy the source from HOMECARD_SOURCE into this folder. Returns 1 when there is nothing to copy.
+# Pull from HOMECARD_GIT_URL or copy from HOMECARD_SOURCE into this folder. Returns 1 when there is nothing to sync.
 sync_source() {
+  local git_url branch
+  git_url="$(env_get HOMECARD_GIT_URL)"
+  if [ -n "$git_url" ]; then
+    branch="$(env_get HOMECARD_GIT_BRANCH)"
+    branch="${branch:-main}"
+    command -v git >/dev/null || die "git not found: install git or use HOMECARD_SOURCE instead."
+    say "Fetching $branch from $git_url"
+    if [ ! -d "$APP_DIR/.git" ]; then
+      git -C "$APP_DIR" init -q
+      git -C "$APP_DIR" remote add origin "$git_url"
+    elif [ "$(git -C "$APP_DIR" remote get-url origin 2>/dev/null || true)" != "$git_url" ]; then
+      git -C "$APP_DIR" remote set-url origin "$git_url" 2>/dev/null || git -C "$APP_DIR" remote add origin "$git_url"
+    fi
+    git -C "$APP_DIR" fetch --depth 1 origin "$branch"
+    git -C "$APP_DIR" checkout -q -B "$branch" FETCH_HEAD
+    git -C "$APP_DIR" reset -q --hard FETCH_HEAD
+    return 0
+  fi
+
   local src
   src="$(env_get HOMECARD_SOURCE)"
   if [ -z "$src" ]; then
-    say "HOMECARD_SOURCE isn't set in .env: building from $APP_DIR as it is."
+    say "Neither HOMECARD_GIT_URL nor HOMECARD_SOURCE is set in .env: building from $APP_DIR as it is."
     return 1
   fi
   src="$(abs_path "$src")"
