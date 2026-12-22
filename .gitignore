@@ -1,5 +1,7 @@
 node_modules/
 dist/
+target/
+.venv/
 *.tsbuildinfo
 .env
 .devdata/
@@ -21,6 +23,8 @@ Thumbs.db
 *.db
 *.db-wal
 *.db-shm
+*.sqlite*
 *.log
+logs/
 *.pem
 *.key
