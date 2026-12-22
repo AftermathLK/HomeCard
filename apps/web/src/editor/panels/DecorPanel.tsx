@@ -351,10 +351,11 @@ function UploadBtn({ label, accept, onFiles }: { label: string; accept: string; 
 
 const PAD_W = 300;
 const PAD_H = 120;
+const EMPTY_SIGNATURES: SavedSignature[] = [];
 
 function SignaturePadSection() {
   const project = useProject()!;
-  const savedSignatures = useSession((s) => s.user?.prefs.savedSignatures ?? []);
+  const savedSignatures = useSession((s) => s.user?.prefs.savedSignatures ?? EMPTY_SIGNATURES);
   const savePrefs = useSession((s) => s.savePrefs);
   const [strokes, setStrokes] = useState<StrokePoint[][]>([]);
   const [activeStroke, setActiveStroke] = useState<StrokePoint[] | null>(null);
